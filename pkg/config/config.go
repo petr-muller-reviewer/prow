@@ -2180,7 +2180,12 @@ func defaultPresubmits(presubmits []Presubmit, additionalPresets []Preset, c *Co
 	for idx, ps := range presubmits {
 		setPresubmitDecorationDefaults(c, &presubmits[idx], repo)
 		setPresubmitProwJobDefaults(c, &presubmits[idx], repo)
-		if err := resolvePresets(ps.Name, ps.Labels, ps.Spec, append(c.Presets, additionalPresets...)); err != nil {
+		presets := append(c.Presets, additionalPresets...)
+		if err := resolvePresets(ps.Name, ps.Labels, ps.Spec, presets); err != nil {
+			errs = append(errs, err)
+		}
+		// Resolve Tekton presets if job uses PipelineRunSpec
+		if err := resolveTektonPresetsForJob(presubmits[idx].JobBase, presets); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -2198,7 +2203,12 @@ func defaultPostsubmits(postsubmits []Postsubmit, additionalPresets []Preset, c 
 	for idx, ps := range postsubmits {
 		setPostsubmitDecorationDefaults(c, &postsubmits[idx], repo)
 		setPostsubmitProwJobDefaults(c, &postsubmits[idx], repo)
-		if err := resolvePresets(ps.Name, ps.Labels, ps.Spec, append(c.Presets, additionalPresets...)); err != nil {
+		presets := append(c.Presets, additionalPresets...)
+		if err := resolvePresets(ps.Name, ps.Labels, ps.Spec, presets); err != nil {
+			errs = append(errs, err)
+		}
+		// Resolve Tekton presets if job uses PipelineRunSpec
+		if err := resolveTektonPresetsForJob(postsubmits[idx].JobBase, presets); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -2213,7 +2223,11 @@ func (c *Config) DefaultPeriodic(periodic *Periodic) error {
 	c.defaultPeriodicFields(periodic)
 	setPeriodicDecorationDefaults(c, periodic)
 	setPeriodicProwJobDefaults(c, periodic)
-	return resolvePresets(periodic.Name, periodic.Labels, periodic.Spec, c.Presets)
+	if err := resolvePresets(periodic.Name, periodic.Labels, periodic.Spec, c.Presets); err != nil {
+		return err
+	}
+	// Resolve Tekton presets if job uses PipelineRunSpec
+	return resolveTektonPresetsForJob(periodic.JobBase, c.Presets)
 }
 
 // defaultPeriodics defaults c.Periodics.
@@ -3081,6 +3095,34 @@ func findPresetByLabel(presets []Preset, label, value string) (Preset, bool) {
 		}
 	}
 	return Preset{}, false
+}
+
+// ResolveTektonPresets resolves and applies Tekton presets to a PipelineRunSpec based on label matching.
+// It is exported for the integration tests in test/integration/test, which run in a
+// different package; in-package tests can call mergeTektonPreset directly.
+func ResolveTektonPresets(name string, labels map[string]string, pipelineRunSpec *pipelinev1.PipelineRunSpec, presets []Preset) error {
+	for _, preset := range presets {
+		if pipelineRunSpec != nil {
+			if err := mergeTektonPreset(preset, labels, pipelineRunSpec); err != nil {
+				return fmt.Errorf("job %s failed to merge presets for pipeline run spec: %w", name, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// resolveTektonPresetsForJob applies Tekton presets to a job's PipelineRunSpec.
+// Jobs without a PipelineRunSpec are a no-op.
+func resolveTektonPresetsForJob(jb JobBase, presets []Preset) error {
+	if !jb.HasPipelineRunSpec() {
+		return nil
+	}
+	pipelineRunSpec, err := jb.GetPipelineRunSpec()
+	if err != nil {
+		return fmt.Errorf("job %s: failed to get pipeline run spec: %w", jb.Name, err)
+	}
+	return ResolveTektonPresets(jb.Name, jb.Labels, pipelineRunSpec, presets)
 }
 
 var ReProwExtraRef = regexp.MustCompile(`PROW_EXTRA_GIT_REF_(\d+)`)

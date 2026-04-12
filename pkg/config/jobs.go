@@ -30,6 +30,7 @@ import (
 	pipelinev1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
 	prowapi "sigs.k8s.io/prow/pkg/apis/prowjobs/v1"
 	"sigs.k8s.io/prow/pkg/github"
@@ -59,6 +60,13 @@ type Preset struct {
 	// (anti-)affinity required terms are appended; required node affinity may
 	// only be set once.
 	Affinity *v1.Affinity `json:"affinity,omitempty"`
+
+	// Tekton PipelineRunSpec fields
+	TektonParams          []pipelinev1.Param                 `json:"tekton_params,omitempty"`
+	TektonWorkspaces      []pipelinev1.WorkspaceBinding      `json:"tekton_workspaces,omitempty"`
+	TektonServiceAccount  string                             `json:"tekton_service_account,omitempty"`
+	TektonTimeout         *metav1.Duration                   `json:"tekton_timeout,omitempty"`
+	TektonTaskRunTemplate pipelinev1.PipelineTaskRunTemplate `json:"tekton_task_run_template,omitempty"`
 }
 
 // presetMatches returns whether all labels of the preset are set on the job.
@@ -196,6 +204,77 @@ func mergeAffinity(affinity *v1.Affinity, podSpec, job *v1.PodSpec, log *logrus.
 				src.PodAntiAffinity.PreferredDuringSchedulingIgnoredDuringExecution...)
 		}
 	}
+	return nil
+}
+
+// mergeTektonPreset merges one preset's Tekton fields into pipelineRunSpec when
+// all of the preset's labels match the job's labels.
+//
+// Merge semantics:
+//   - Params and workspaces: any duplicate name is an error, even if the value
+//     is identical (mirrors mergePreset's slice handling).
+//   - Service account and timeout: an equal value already on the spec is left
+//     as-is; a different value is a conflict.
+//   - TaskRun pod template: an error if both the preset and the spec define one.
+func mergeTektonPreset(preset Preset, labels map[string]string, pipelineRunSpec *pipelinev1.PipelineRunSpec) error {
+	// Check if labels match
+	for l, v := range preset.Labels {
+		if v2, ok := labels[l]; !ok || v2 != v {
+			return nil // Labels don't match, skip this preset
+		}
+	}
+
+	// Merge Tekton params
+	for _, p1 := range preset.TektonParams {
+		for _, p2 := range pipelineRunSpec.Params {
+			if p1.Name == p2.Name {
+				return fmt.Errorf("param duplicated in pipeline run spec: %s", p1.Name)
+			}
+		}
+		pipelineRunSpec.Params = append(pipelineRunSpec.Params, p1)
+	}
+
+	// Merge workspaces
+	for _, w1 := range preset.TektonWorkspaces {
+		for _, w2 := range pipelineRunSpec.Workspaces {
+			if w1.Name == w2.Name {
+				return fmt.Errorf("workspace duplicated in pipeline run spec: %s", w1.Name)
+			}
+		}
+		pipelineRunSpec.Workspaces = append(pipelineRunSpec.Workspaces, w1)
+	}
+
+	// Merge service account (if not already set)
+	if preset.TektonServiceAccount != "" {
+		if pipelineRunSpec.TaskRunTemplate.ServiceAccountName != "" &&
+			pipelineRunSpec.TaskRunTemplate.ServiceAccountName != preset.TektonServiceAccount {
+			return fmt.Errorf("service account conflict: preset=%s, spec=%s",
+				preset.TektonServiceAccount, pipelineRunSpec.TaskRunTemplate.ServiceAccountName)
+		}
+		pipelineRunSpec.TaskRunTemplate.ServiceAccountName = preset.TektonServiceAccount
+	}
+
+	// Merge timeout (if not already set to a different value)
+	if preset.TektonTimeout != nil {
+		if pipelineRunSpec.Timeouts == nil {
+			pipelineRunSpec.Timeouts = &pipelinev1.TimeoutFields{}
+		}
+		if pipelineRunSpec.Timeouts.Pipeline == nil {
+			pipelineRunSpec.Timeouts.Pipeline = preset.TektonTimeout.DeepCopy()
+		} else if pipelineRunSpec.Timeouts.Pipeline.Duration != preset.TektonTimeout.Duration {
+			return fmt.Errorf("timeout conflict: preset=%v, spec=%v",
+				preset.TektonTimeout.Duration, pipelineRunSpec.Timeouts.Pipeline.Duration)
+		}
+	}
+
+	// Merge task run template pod template
+	if preset.TektonTaskRunTemplate.PodTemplate != nil {
+		if pipelineRunSpec.TaskRunTemplate.PodTemplate != nil {
+			return fmt.Errorf("task run pod template conflict")
+		}
+		pipelineRunSpec.TaskRunTemplate.PodTemplate = preset.TektonTaskRunTemplate.PodTemplate.DeepCopy()
+	}
+
 	return nil
 }
 

@@ -7,7 +7,7 @@ reviewed_at: 2026-10-05T21:46:43Z
 verdict: request-changes
 gate:
   decision: do-not-merge
-  gated_at: 2026-10-05T21:45:04Z
+  gated_at: 2026-10-10T16:43:09Z
   gated_head_sha: e9b0c93495e6f8f5dcc81f4ae2716ad20b2b5eee
   reviewed_head_sha: e9b0c93495e6f8f5dcc81f4ae2716ad20b2b5eee
 refresh_log:
@@ -21,29 +21,29 @@ refresh_log:
 
 ## Gate
 
-**Decision: do-not-merge.** The PR remains open at the exact reviewed head `e9b0c93495e6f8f5dcc81f4ae2716ad20b2b5eee`; no code changed. The blocking timeout regression and two test/behavior concerns recorded in the review remain in the current code. The added behavior affects existing Plank deployments using the default pending timeout.
+**Decision: do-not-merge.** PR #817 is open and remains at `e9b0c93495e6f8f5dcc81f4ae2716ad20b2b5eee`, the reviewed head. There are no code changes since review or activity since the previous gate. The blocking timeout regression, cache-wait error case, and missing test assertions remain in the current code.
 
 ### Findings disposition
 
-- **Blocks merge — REVIEW.md, “Measure creation failures instead of total job age” (`pkg/plank/reconciler.go:468-475`):** The code still compares `PendingTime` with `PodPendingTimeout` and completes an old job after one non-4xx pod-start error. `PendingTime` is set when the job first becomes pending (`reconciler.go:753`), so one transient replacement-pod `Create` failure can terminate an otherwise long-running job. Track the failed-creation duration or require repeated failures, and add a regression test.
-- **Hold until fixed — REVIEW.md, “Keep cache-wait failures separate from creation failures” (`pkg/plank/reconciler.go:467-475, 887-905`):** `startPod` can return an error after `Create` succeeds while waiting for the pod in cache; this caller applies the timeout to all non-4xx errors. Distinguish post-create cache-wait errors before completing the job.
-- **Hold until tested — REVIEW.md, “Assert the expected state in the error test case” (`pkg/plank/controller_test.go:1814-1823`):** The expected-error case returns before checking the ProwJob state or pod count. Assert those outcomes even when `syncPendingJob` returns the expected error.
-- **Non-gating feedback — @smg247:** The pending-timeout configuration duplication is addressed by `maxPodPendingTimeout` (`reconciler.go:859-865`). The separate suggestion to centralize error-state updates remains a maintainability cleanup; it does not change this decision.
+- **Blocks merge — REVIEW.md, “Measure creation failures instead of total job age”; @petr-muller’s transient-failure/grace-period concern (`pkg/plank/reconciler.go:468-475, 753`):** The code still compares the ProwJob’s original `PendingTime` with `PodPendingTimeout`, then completes the job after one non-4xx `startPod` error. That timestamp is set on the initial transition to pending, so a transient replacement-pod `Create` failure can terminate an otherwise long-running job. Track failure duration or require repeated failures, with a regression test, before merging.
+- **Hold until fixed — REVIEW.md, “Keep cache-wait failures separate from creation failures” (`pkg/plank/reconciler.go:467-475, 887-905`):** `startPod` returns errors both when `Create` fails and when a successful `Create` is followed by a cache-wait failure. The caller applies the timeout to both cases. Distinguish post-create errors before completing the ProwJob.
+- **Hold until tested — REVIEW.md, “Assert the expected state in the error test case” (`pkg/plank/controller_test.go:1814-1823`):** The expected-error branch returns before asserting ProwJob state or pod count. Keep those assertions on the error path.
+- **Non-gating feedback — @smg247:** `maxPodPendingTimeout` addresses the duplicated timeout lookup (`reconciler.go:859-865`). The separate suggestion to centralize error-state updates remains a maintainability cleanup, not an independent merge blocker.
 
-### Activity since review
+### Activity since previous gate
 
-- @petr-muller added the issue comment “bump (myself)” at `2026-10-05T21:43:55Z`; there were no commits, reviews, or inline comments, and the comment contains no code feedback.
+- No commits, reviews, inline comments, or issue comments were added after the previous gate. The existing submitted reviews are `COMMENTED`; none is a `CHANGES_REQUESTED` review.
 
 ### Independent merge risk
 
-- **Behavioral change:** Every Plank deployment using the default 10-minute `PodPendingTimeout` gets a new terminal-error path for an old pending job when its pod is missing and a non-4xx `startPod` error occurs. A transient replacement-pod creation failure can therefore terminate a running workload. This is not opt-in and the PR diff contains no release note; this risk overlaps the blocking finding.
+- **Behavioral change:** The PR adds terminal-error behavior for every Plank deployment using the default 10-minute `PodPendingTimeout`. An old pending job with a missing pod can be terminated by a single transient non-4xx pod-start error. This is not opt-in, and the two-file PR diff contains no release note. This overlaps the blocking finding.
 - **API and configuration:** The PR changes no exported API, Kubernetes schema, flag, or configuration default.
 
 ### Gating list
 
-- `pkg/plank/reconciler.go:468-475` — one transient pod-start error can complete an old job based on total job age.
-- `pkg/plank/reconciler.go:467-475, 887-905` — a cache-wait error after successful pod creation can be treated as a failed creation.
-- `pkg/plank/controller_test.go:1814-1823` — the expected-error test does not assert state or pod count.
+- `pkg/plank/reconciler.go:468-475, 753` — one transient pod-start error can terminate an old job based on total job age (REVIEW.md; @petr-muller).
+- `pkg/plank/reconciler.go:467-475, 887-905` — a cache-wait error after successful creation can be treated as failed creation (REVIEW.md).
+- `pkg/plank/controller_test.go:1814-1823` — the expected-error test skips state and pod-count assertions (REVIEW.md).
 ## Verdict
 
 Request changes. The new timeout can complete a long-running job after one transient pod recreation error, or even after pod creation succeeded but its cache update was slow. The new error-path test skips its state assertions.

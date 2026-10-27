@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1033</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump cloud.google.com/go/storage from 1.67.1 to 1.69.0</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1033">kubernetes-sigs/prow#1033</a> · base <code>main</code> · head_sha <code>4760be369328</code> · reviewed_at <code>2026-10-27T21:20:03Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Safe to merge: a dep-only bump of a direct dependency to a 26-day-old tagged release, with no vulnerable-version movement and no behavior change on the code path Prow actually exercises.</p>
+<p><code>cloud.google.com/go/storage</code> goes 1.67.1 -&gt; 1.69.0 across <code>go.mod</code>/<code>go.sum</code> only. The two intervening releases (1.68.0, 1.69.0) are docs fixes, a gRPC-only read-stall-retry feature plus follow-ups, PCU cleanup, metrics label churn, and dependency-declaration housekeeping. The one code change that touches the HTTP/XML read path Prow uses (<code>pkg/io</code> reads default to the XML API) is refactoring of a retry branch that is inactive unless the experimental <code>WithReadStallTimeout</code> option is set, which Prow does not set. OSV reports nothing for either version and <code>govulncheck</code> output is identical at base and head.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps the direct dependency <code>cloud.google.com/go/storage</code> from <code>v1.67.1</code> to <code>v1.69.0</code> (<code>go.mod:10</code>); <code>go.sum</code> regenerated (<code>go.sum:43-44</code>).
+</li>
+<li>Pulls one indirect module along in <code>go.sum</code> only: <code>go.opentelemetry.io/otel/exporters/stdout/stdoutmetric</code> 1.44.0 -&gt; 1.45.0, because <code>storage@v1.69.0</code>'s own <code>go.mod</code> requires it; <code>go.mod</code> itself is unchanged for that module.
+</li>
+<li>Touches no project code, config, docs, or tests — dependency manifests only.
+</li>
+<li>Upstream releases in range: <code>storage/v1.68.0</code> (2026-09-17, documentation fixes only) and <code>storage/v1.69.0</code> (2026-10-01).
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span><code>stdoutmetric</code> left at 1.45.0 while the rest of otel is 1.46.0</h3>
+<ul>
+<li>where: <code>go.sum:556-557</code>
+</li>
+<li>concern: The bump resolves <code>stdoutmetric</code> to 1.45.0 (dragged in by <code>storage@v1.69.0</code>), while <code>go.mod:155</code> already pins <code>go.opentelemetry.io/otel v1.46.0</code>. No functional impact — <code>stdoutmetric</code> is an indirect test/example exporter that Prow does not import — and <code>go mod tidy -diff</code> is clean, so this is purely a version-skew observation, not a problem with the PR.
+</li>
+<li>excerpt:<pre><code>go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.45.0 h1:dm9iyzn6tioYZtwqaiBSU0TSI8Yu/8dTIbfG0+B49DY=
+go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.45.0/go.mod h1:xAvxYjYK28qvt+yu4BYZ/zMmAjwMXINXD6JiMyeB8iI=</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Freshness: <code>storage/v1.69.0</code> tagged 2026-10-01T05:22:37Z (<code>9981d08</code>), 26 days old at review — past the soak window. Real tag (<code>refs/tags/storage/v1.69.0</code>), not a pseudo-version. Module <code>go</code> directive is 1.26.0, below the repo's <code>go 1.26.4</code> (<code>go.mod:3</code>).
+</li>
+<li>Vulnerabilities: OSV returns no advisories for <code>cloud.google.com/go/storage</code> at either <code>v1.67.1</code> or <code>v1.69.0</code>. <code>govulncheck ./...</code> run at base <code>6c4d88e3b</code> and at head produced identical findings: <code>GO-2023-1901</code> (<code>tektoncd/pipeline</code>, called) and <code>GO-2026-5932</code> (<code>golang.org/x/crypto</code> openpgp, imported-only) — both pre-existing and unrelated to storage; nothing fixed and nothing introduced by this bump.
+</li>
+<li>Usage: direct dependency; only <code>pkg/io</code> imports it (<code>pkg/io/iterator.go:52</code>, <code>pkg/io/opener.go:52,134-159,177,190,288,383,451,480</code>, <code>pkg/io/option.go:60</code>), with test-only imports in <code>pkg/gerrit/client</code>, <code>pkg/spyglass</code>, <code>pkg/tide/history</code>. Runtime reach is nonetheless broad: <code>io.NewOpener</code> is constructed by <code>cmd/deck</code>, <code>cmd/webhook-server</code>, <code>cmd/prow-controller-manager</code>, <code>cmd/checkconfig</code>, <code>pkg/flagutil/storage.go:62</code> and <code>pkg/pod-utils/gcs/upload.go:64,86</code>, i.e. every GCS artifact read/write in Prow.
+</li>
+<li>Changelog 1.67.1 -&gt; 1.69.0: gRPC read-stall retry (<code>8bfc486</code>, follow-up <code>24eacd5</code>), parallel-composite-upload <code>PartSize</code> docs/cleanup (<code>3d09abf</code>), App Hub <code>destination.id</code> metric prefix (<code>2bca92a</code>), buffer-pool/<code>Abort</code> experimental additions (<code>e1196fa</code>, <code>6f663ea</code>), metrics <code>server.address</code>/exemplar labels (<code>f1b952a</code>), format-directive fixes (<code>e2e1047</code>, storage test lines only), gapic-generator 0.65.0 regeneration, otel 1.45 / gax 2.26.2 / grpc declaration bumps. No API change and no default-behavior change on the JSON/HTTP transport path.
+</li>
+<li>Exposure on the path we use: Prow reads default to the XML API (<code>useJSONforReads</code> is false and Prow sets no <code>WithJSONReads</code>), so <code>http_client.go</code>'s <code>newRangeReaderXML</code> is live code for us. The 1.69.0 refactor there (<code>8bfc486</code>) preserves the old <code>if c.dynamicReadReqStallTimeout == nil { return c.hc.Do(...) }</code> fast path, and the stall timeout is only populated via <code>experimental.WithReadStallTimeout</code> (<code>option.go:248-271</code>); Prow imports no <code>storage/experimental</code> option. The <code>24eacd5</code> change only re-snapshots the <code>x-goog-api-client</code> header per retry attempt.
+</li>
+<li>Sensitive surfaces in <code>pkg/io</code> exist but are untouched upstream: credential loading with <code>storage.ScopeFullControl</code> (<code>pkg/io/opener.go:144</code>), write preconditions (<code>pkg/io/opener.go:288</code>), object metadata updates (<code>pkg/io/opener.go:383</code>), and signed-URL generation (<code>pkg/io/opener.go:451</code>) — none of these upstream files changed in this range.
+</li>
+<li>Verification: <code>go build ./pkg/io/... ./pkg/spyglass/... ./pkg/tide/history/... ./pkg/gerrit/...</code> passes; <code>go mod tidy -diff</code> produces no diff. CI <code>pull-prow-unit-test</code>, <code>pull-prow-unit-test-race-detector-nonblocking</code>, <code>pull-prow-verify-lint</code>, <code>pull-prow-image-build-test</code> pass; <code>pull-prow-integration</code> still pending.
+</li>
+<li>Local <code>govulncheck</code>/<code>go build</code> in this sandbox need <code>GOEXPERIMENT=jsonv2</code> because of the <code>encoding/json/jsontext</code> import in <code>pkg/config/zz_generated.deepcopy.go</code>; base fails identically, so this is pre-existing and unrelated to the bump.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Prow's GCS reads are exactly the path the new read-stall retry targets; worth evaluating <code>storage/experimental.WithReadStallTimeout</code> for <code>pkg/io</code> separately, once it has more soak time than the two weeks since it landed — not a reason to hold this bump.
+</li></ul>
+</main></body></html>

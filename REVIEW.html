@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1084</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>checkconfig: include supplemental config in strict reload</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1084">kubernetes-sigs/prow#1084</a> · base <code>main</code> · head_sha <code>343c8ae3c121</code> · reviewed_at <code>2026-11-20T12:59:26Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1084
+title: &quot;checkconfig: include supplemental config in strict reload&quot;
+head_sha: 343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d
+base: main
+reviewed_at: 2026-11-20T12:59:26Z
+verdict: approve
+gate:
+  decision: merge
+  gated_at: 2026-11-20T12:59:58Z
+  gated_head_sha: 343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d
+  reviewed_head_sha: 343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d
+refresh_log:
+  - at: 2026-11-20T12:59:26Z
+    old_sha: 37837cf2444c7549ab58b9cf9a4bedcf0785beb2
+    new_sha: 343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d
+    summary: &quot;Amended commit (force-push, same message subject): dropped the dead `strict: true` from the new test and the unsupported &#x27;Tide preset&#x27; claim from the commit body. No other code change.&quot;</code></pre></details>
+<h2>Gate</h2>
+<p><strong>merge</strong> — prior findings are resolved or explicitly deferred to focused follow-ups, nothing changed since the review, and the change can only turn previous false rejections of <code>checkconfig --warnings=unknown-fields-all</code> into passes.</p>
+<p>Rationale: the reviewed head <code>343c8ae</code> is the current PR head, with no commits, reviews, or comments since the review, and the only local findings were two nits (fixed in the amend) plus three explicitly deferred follow-ups. The diff touches one line in <code>checkconfig</code> plus a regression test, and <code>config.LoadStrict</code> has no other production caller. Because the strict re-load now uses exactly the same inputs as the initial <code>ConfigAgent()</code> load, any semantic error the strict pass could raise would already have failed the initial load earlier in <code>validate()</code> — so no config that previously passed can start failing.</p>
+<p>Gating list:</p>
+<ul>
+<li>None. The deferred items (shard-internal unknown fields, plugin config shards, strict-load helper) are pre-existing gaps, not regressions, and do not affect this PR's correctness.
+</li></ul>
+<p>Merge risk (Area 2):</p>
+<ul>
+<li>No API changes: no exported surface touched; <code>config.LoadStrict</code> already accepted both supplemental parameters, they were just passed empty.
+</li>
+<li>No configuration or flag changes: no new/removed/renamed flags, no default changes, no schema change.
+</li>
+<li>Behavioral change is one-directional: stricter check now validates the same merged config as the initial load, eliminating false <code>invalid job queue name</code> rejections. Blast radius is limited to CI/dev usage of <code>checkconfig --warnings=unknown-fields-all</code>; no Prow runtime component behavior changes.
+</li>
+<li>Worth a release note only if the project tracks checkconfig warning fixes; no migration needed.
+</li></ul>
+<h2>Verdict</h2>
+<p>Approve. The one-line fix restores parity between the initial load and the <code>unknown-fields-all</code> strict re-validation, and the new test is a real regression test. The two nits from the previous review were addressed in the amended commit; the adjacent gaps are explicitly deferred to targeted follow-ups.</p>
+<h2>What this PR does</h2>
+<ul>
+<li><code>validate()</code>'s <code>unknown-fields-all</code> branch called <code>config.LoadStrict</code> with <code>nil</code> supplemental dirs and an empty suffix, while the initial <code>o.config.ConfigAgent()</code> load passed <code>SupplementalProwConfigDirs</code> and <code>SupplementalProwConfigsFileNameSuffix</code>.
+</li>
+<li>That made the strict re-load validate a <em>different</em> (smaller) merged config, so a job in the main config referencing <code>plank.job_queue_capacities</code> defined in a shard failed with <code>invalid job queue name</code>.
+</li>
+<li>The fix forwards the same two supplemental inputs, making the strict check operate on the same merged view as the initial load.
+</li>
+<li>Adds <code>TestValidateUnknownFieldsAllSupplementalConfig</code>, parameterized over the default (<code>_prowconfig.yaml</code>) and a custom shard suffix.
+</li>
+<li>No schema, docs, or behavior changes outside <code>checkconfig --warnings=unknown-fields-all</code>.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>Force-pushed amend <code>37837cf</code> → <code>343c8ae</code>: removed the no-op <code>strict: true</code> from the new test and dropped the unsupported "cross-file Tide preset references" clause from the commit message.
+</li>
+<li>No other code changes; the regression test still passes at the new head.
+</li></ul>
+<h2>Findings</h2>
+<p>None. All previous findings are either resolved by the amended commit or explicitly deferred to follow-ups (see Resolved).</p>
+<h2>Resolved</h2>
+<h3><span class="tag c-gray">nit</span>Commit message claimed cross-file "Tide preset references"</h3>
+<ul>
+<li>where: commit message of <code>37837cf</code>
+</li>
+<li>resolution: The amended commit <code>343c8ae</code> removes that clause; the body now states only the queue-reference motivation, which matches the code.
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>strict: true</code> in the new test was a no-op</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d/cmd/checkconfig/main_test.go#L793-L800">cmd/checkconfig/main_test.go:793-800</a></code>
+</li>
+<li>resolution: Removed in <code>343c8ae</code>. The test still exercises <code>LoadStrict</code> via <code>warnings: unknownFieldsAllWarning</code>, and passes.
+</li></ul>
+<h3><span class="tag c-blue">question</span>Unknown fields inside shards are still not detected by <code>unknown-fields-all</code></h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d/pkg/config/config.go#L1888">pkg/config/config.go:1888</a></code>
+</li>
+<li>resolution: Deferred. Not a regression and out of scope for this PR; author will fix it in a targeted follow-up (forward <code>yamlOpts</code> to shard files in <code>loadConfig</code>). Existing behavior verified: <code>tide.bogus_knob</code> in a shard yields <code>nil</code> from both <code>Load</code> and <code>LoadStrict</code>.
+</li></ul>
+<h3><span class="tag c-blue">question</span>Same gap for supplemental plugin config shards</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d/cmd/checkconfig/main.go#L381-L384">cmd/checkconfig/main.go:381-384</a></code>
+</li>
+<li>resolution: Deferred. Author will address in a targeted follow-up (unknown-field check currently reads only <code>o.pluginsConfig.PluginConfigPath</code>; <code>pkg/plugins</code> has no strict loader).
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Optional: keep the two load-input lists from drifting again</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/343c8ae3c1212556bba3ddefe0ad2fbf5b892e2d/cmd/checkconfig/main.go#L373">cmd/checkconfig/main.go:373</a></code>
+</li>
+<li>resolution: Deferred. Author will add a strict-load helper on <code>configflagutil.ConfigOptions</code> in a targeted follow-up, so the initial load and the strict re-load cannot diverge again.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Fix mirrors the initial load exactly: <code>configflagutil.ConfigOptions.ConfigAgent()</code> calls <code>ca.Start(ConfigPath, JobConfigPaths.Strings(), SupplementalProwConfigDirs.Strings(), SupplementalProwConfigsFileNameSuffix)</code>, so the strict re-validation now sees the same merged config.
+</li>
+<li>Regression test genuinely fails on the parent commit (<code>invalid periodic job supplemental-queue: invalid job queue name supplemental</code>) for both suffixes, and passes at the reviewed head.
+</li>
+<li><code>go test ./cmd/checkconfig/...</code>, <code>go vet ./cmd/checkconfig/</code>, and <code>gofmt -l cmd/checkconfig/</code> are all clean at the reviewed head.
+</li>
+<li>No new failure modes from passing shard dirs: missing dirs or malformed shards already fail the initial <code>ConfigAgent()</code> load before the strict branch runs, and <code>loadConfig</code> still parses shard contents non-strictly, so this cannot newly reject a config over shard content.
+</li>
+<li><code>config.LoadStrict</code> has no production callers other than this one, so the change is confined to <code>checkconfig --warnings=unknown-fields-all</code>.
+</li>
+<li>Default and custom suffix subtests are meaningful (both flags bind to the same <code>ConfigOptions</code> field, so there is no separate flag path to cover).
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>None blocking. The three deferred items above are tracked to be fixed in targeted follow-ups.
+</li></ul>
+</main></body></html>

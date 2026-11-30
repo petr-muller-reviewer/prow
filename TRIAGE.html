@@ -1,169 +1,142 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Triage: kubernetes-sigs/prow#913</title>
-<style>
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    line-height: 1.6;
-    color: #1a1a1a;
-    max-width: 880px;
-    margin: 2rem auto;
-    padding: 0 1.5rem;
-    background: #fdfdfd;
-  }
-  code, pre {
-    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-    font-size: 0.92em;
-  }
-  pre {
-    background: #f4f4f4;
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    padding: 0.8rem 1rem;
-    overflow-x: auto;
-  }
-  code {
-    background: #f0f0f0;
-    padding: 0.1em 0.35em;
-    border-radius: 4px;
-  }
-  pre code { background: none; padding: 0; }
-  h1 { font-size: 1.5rem; }
-  h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 0.3rem; }
-  h3 { font-size: 1.02rem; margin-bottom: 0.3rem; }
-  .meta-block {
-    background: #f6f8fa;
-    border: 1px solid #d8dee4;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    font-size: 0.92rem;
-  }
-  .meta-block dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
-  .meta-block dt { font-weight: 600; color: #444; }
-  .meta-block dd { margin: 0; }
-  .verdict-line {
-    font-size: 1.15rem;
-    font-weight: 600;
-    padding: 0.75rem 1rem;
-    border-radius: 6px;
-    background: #eaf7ec;
-    border: 1px solid #b7e1bd;
-    color: #1e5c25;
-  }
-  .tag {
-    display: inline-block;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 0.1em 0.5em;
-    border-radius: 4px;
-    margin-right: 0.5em;
-    background: #e5e5e5;
-    color: #333;
-  }
-  .tag-cause { background: #fde2e2; color: #8a1f1f; }
-  .tag-related-code { background: #e2ecfd; color: #1f4a8a; }
-  ul { padding-left: 1.3rem; }
-  li { margin-bottom: 0.3rem; }
-  a { color: #0969da; }
-</style>
-</head>
-<body>
-
-<h1>Triage: kubernetes-sigs/prow#913</h1>
-
-<div class="meta-block">
-  <dl>
-    <dt>Issue</dt><dd><a href="https://github.com/kubernetes-sigs/prow/issues/913">kubernetes-sigs/prow#913</a></dd>
-    <dt>Title</dt><dd>Expose a public API for Tide status and blocking checks per PR</dd>
-    <dt>State</dt><dd>open</dd>
-    <dt>Labels</dt><dd><em>(none)</em></dd>
-    <dt>Main SHA</dt><dd><code>88f56c0e89c868ec4e6bf0305fe23c7efa984ae7</code></dd>
-    <dt>Triaged at</dt><dd>2026-08-31T17:41:26Z</dd>
-    <dt>Verdict</dt><dd>accepted</dd>
-  </dl>
-</div>
-
-<h2>Verdict</h2>
-<p class="verdict-line">Accepted — legitimate feature request, keep open.</p>
-<p>
-The issue asks for a documented, non-HTML way to learn Tide's verdict and blocking
-reasons for a specific PR, aimed at AI/agent integrations that otherwise have to
-scrape the <code>/tide</code> dashboard or infer status from generic GitHub APIs.
-Tide/Deck already compute most of the needed data internally, but no existing
-endpoint returns it per-PR in a structured form — this is a real, scoped gap, not
-a misconfiguration or duplicate.
-</p>
-
-<h2>What the issue reports</h2>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#913</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>Expose a public API for Tide status and blocking checks per PR</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/913">kubernetes-sigs/prow#913</a> · main_sha <code>88f56c0e89c8</code> · state <code>open</code> · labels <code>lifecycle/stale</code> · triaged_at <code>2026-11-30T14:57:15Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#913
+title: &quot;Expose a public API for Tide status and blocking checks per PR&quot;
+state: open
+labels: lifecycle/stale
+main_sha: 88f56c0e89c868ec4e6bf0305fe23c7efa984ae7
+triaged_at: 2026-11-30T14:57:15Z
+verdict: accepted
+advice:
+  advised_at: 2026-11-30T15:04:32Z
+  based_on_triaged_at: 2026-11-30T14:57:15Z
+refresh_log:
+  - at: 2026-11-30T14:57:15Z
+    since: 2026-08-31T17:41:26Z
+    summary: &quot;k8s-triage-robot applied lifecycle/stale on 2026-11-29; no new human comments, no cross-references, no linked PRs, state still open. Upstream main advanced 268 commits (88f56c0..6dceccd) with tide/deck changes but still no per-PR status API.&quot;</code></pre></details>
+<h2>Since previous triage (2026-08-31)</h2>
 <ul>
-  <li>No official API exists to get Tide's verdict for a given PR without a headless browser.</li>
-  <li>Current workarounds (inferring status from generic GitHub APIs) are error-prone and inefficient, especially for AI-driven integrations.</li>
-  <li>Author is specifically after Tide's <em>blocking conditions</em> — e.g. missing labels, failing required tests — not just pass/fail.</li>
-  <li>Author checked and could not find an existing endpoint for this.</li>
-</ul>
-
-<h2>Analysis</h2>
-
-<h3>Probable cause / gap</h3>
-<p>
-Tide already has two building blocks, but nothing connects them into a per-PR structured answer:
-</p>
+<li>2026-11-29T09:19:04Z: <code>k8s-triage-robot</code> commented with the standard 90-day-inactivity notice and applied <code>lifecycle/stale</code> (<code>kubernetes-prow[bot]</code>, 09:19:06Z). First label ever on the issue; frontmatter <code>labels:</code> was empty before.
+</li>
+<li>No human comments, no <code>cross-referenced</code>/<code>connected</code> timeline events, no linked or closing PRs, issue still <code>open</code>.
+</li>
+<li>Upstream <code>main</code> moved from <code>88f56c0e89c868ec4e6bf0305fe23c7efa984ae7</code> to <code>6dceccd023bddef7f0d2afe6b8302d749132ef84</code> (268 commits, including ~14 touching <code>cmd/deck</code>/<code>pkg/tide</code>). Re-checked the surface: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/cmd/deck/main.go#L554-L555">cmd/deck/main.go:554-555</a></code> still registers only <code>/tide.js</code> and <code>/tide-history.js</code>, and <code>pkg/tide/status.go</code> still produces only free-text commit-status descriptions (<code>statusNotInPool</code> at <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/status.go#L52-L55">pkg/tide/status.go:52-55</a></code>, <code>expectedStatus</code> at <code>:277</code>). The <code>[cause]</code> finding and all open questions stand; only line numbers moved slightly (<code>Controller.ServeHTTP</code> is now <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/tide.go#L442">pkg/tide/tide.go:442</a></code>, and <code>syncController.ServeHTTP</code> from the <code>[related-code]</code> finding no longer exists in main, folded into <code>statusController</code>).
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">cause</span>No per-PR structured status API exists</h3>
 <ul>
-  <li>Pool-shaped JSON dumps (<code>/tide.js</code>, <code>/tide-history.js</code>) — bulk, not keyed by PR, no reason field.</li>
-  <li>A free-text "why not mergeable" string, only ever surfaced as a GitHub commit-status description.</li>
-</ul>
-
-<h3>Related code</h3>
-
-<h4><span class="tag tag-related-code">related-code</span>Existing pool JSON endpoints</h4>
-<p>where: <code>cmd/deck/main.go:1334-1382</code></p>
-<pre><code>mux.Handle("/tide.js", gziphandler.GzipHandler(handleTidePools(cfg, ta, logrus.WithField("handler", "/tide.js"))))
-mux.Handle("/tide-history.js", gziphandler.GzipHandler(handleTideHistory(ta, logrus.WithField("handler", "/tide-history.js"))))</code></pre>
-<p>Dumps all pools (<code>tide.PoolForDeck</code>: SuccessPRs / PendingPRs / MissingPRs / BatchPending / Action / Blockers) across every org/repo/branch Tide manages. A client must fetch the whole payload and scan for one PR; no reason field is included.</p>
-
-<h4><span class="tag tag-related-code">related-code</span>Source of pool data</h4>
-<p>where: <code>pkg/tide/tide.go:372</code> (<code>Controller.ServeHTTP</code>), <code>pkg/tide/tide.go:625</code> (<code>syncController.ServeHTTP</code>)</p>
-<p>Backing data source for <code>/tide.js</code>; a per-PR endpoint would look up the same in-memory <code>pools</code> rather than inventing new state.</p>
-
-<h4><span class="tag tag-related-code">related-code</span>Only existing per-PR "reason" text</h4>
-<p>where: <code>pkg/tide/status.go:277-395</code> (<code>expectedStatus</code>)</p>
-<pre><code>// statusNotInPool is a format string used when a PR is not in a tide pool.
-statusNotInPool = "Not mergeable.%s"
+<li>detail: Tide exposes pool-shaped JSON (<code>/tide.js</code>) and a free-text GitHub commit-status description, but nothing answers "for org/repo#N, what's Tide's verdict and structured blocking reason(s)" in one call.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/cmd/deck/main.go#L553-L554">cmd/deck/main.go:553-554</a></code> (route registration), <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/status.go#L277">pkg/tide/status.go:277</a></code> (<code>expectedStatus</code>, free-text only).
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Existing pool JSON endpoints</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/cmd/deck/main.go#L1334-L1362">cmd/deck/main.go:1334-1362</a></code> (<code>handleTidePools</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/cmd/deck/main.go#L1365-L1382">cmd/deck/main.go:1365-1382</a></code> (<code>handleTideHistory</code>)
+</li>
+<li>excerpt:<pre><code>mux.Handle(&quot;/tide.js&quot;, gziphandler.GzipHandler(handleTidePools(cfg, ta, logrus.WithField(&quot;handler&quot;, &quot;/tide.js&quot;))))
+mux.Handle(&quot;/tide-history.js&quot;, gziphandler.GzipHandler(handleTideHistory(ta, logrus.WithField(&quot;handler&quot;, &quot;/tide-history.js&quot;))))</code></pre>
+</li>
+<li>relevance: Dumps all pools (<code>tide.PoolForDeck</code>: SuccessPRs/PendingPRs/MissingPRs/BatchPending/Action/Blockers) across every org/repo/branch Tide manages. A client must fetch the whole payload and scan for one PR; no reason field is included.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Source of pool data</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/tide.go#L372">pkg/tide/tide.go:372</a></code> (<code>Controller.ServeHTTP</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/tide.go#L625">pkg/tide/tide.go:625</a></code> (<code>syncController.ServeHTTP</code>)
+</li>
+<li>relevance: Backing data source for <code>/tide.js</code>; a per-PR endpoint would look up the same in-memory <code>pools</code> rather than inventing new state.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Only existing per-PR "reason" text</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88f56c0e89c868ec4e6bf0305fe23c7efa984ae7/pkg/tide/status.go#L277-L395">pkg/tide/status.go:277-395</a></code> (<code>expectedStatus</code>)
+</li>
+<li>excerpt:<pre><code>// statusNotInPool is a format string used when a PR is not in a tide pool.
+statusNotInPool = &quot;Not mergeable.%s&quot;
 ...
-return github.StatusError, fmt.Sprintf(statusNotInPool, fmt.Sprintf(" Merging is blocked by issue%s %s.", s, strings.Join(numbers, ", "))), nil</code></pre>
-<p>This is the text posted as the GitHub <code>tide</code> commit-status description — the only place a per-PR "why" currently exists. It's unstructured, unversioned prose, not a stable API — exactly what the author calls error-prone to parse.</p>
-
-<h4><span class="tag tag-cause">cause</span>No per-PR structured status API exists</h4>
-<p>Tide exposes pool-shaped JSON and a free-text GitHub commit-status description, but nothing answers "for org/repo#N, what's Tide's verdict and structured blocking reason(s)" in one call.</p>
-
-<h3>Related issues / PRs</h3>
-<p>None found. Casual scan for duplicate open issues by title/body found none; not exhaustively searched against closed issues.</p>
-
-<h2>What I checked</h2>
+return github.StatusError, fmt.Sprintf(statusNotInPool, fmt.Sprintf(&quot; Merging is blocked by issue%s %s.&quot;, s, strings.Join(numbers, &quot;, &quot;))), nil</code></pre>
+</li>
+<li>relevance: This is the text posted as the GitHub <code>tide</code> commit-status description — the only place a per-PR "why" currently exists. It's unstructured, unversioned prose, not a stable API (this is exactly what the author calls error-prone to parse).
+</li></ul>
+<h2>Checked</h2>
 <ul>
-  <li>Confirmed <code>/tide.js</code> and <code>/tide-history.js</code> already exist as public, undocumented JSON endpoints — ruled out "no API exists at all"; gap is specifically per-PR + structured reason.</li>
-  <li>Confirmed the GitHub <code>tide</code> status context description is the only existing per-PR reason text, and it is free text.</li>
-  <li>Casual scan for duplicate open issues; none found (not exhaustive against closed issues).</li>
-</ul>
-
-<h2>Recommended next steps</h2>
+<li>Confirmed <code>/tide.js</code> and <code>/tide-history.js</code> already exist as public, undocumented JSON endpoints — ruled out "no API exists at all"; gap is specifically per-PR + structured reason.
+</li>
+<li>Confirmed the GitHub <code>tide</code> status context description (<code>pkg/tide/status.go</code>) is the only existing per-PR reason text, and it is free text.
+</li>
+<li>Casual scan for duplicate open issues by title/body found none; not exhaustively searched against closed issues.
+</li>
+<li>2026-11-30 refresh: re-verified against <code>upstream/main</code> @ <code>6dceccd</code> that no tide per-PR/status endpoint was added since the original triage (see "Since previous triage").
+</li></ul>
+<h2>Next steps</h2>
 <ul>
-  <li>Ask the author to confirm whether <code>/tide.js</code>/<code>/tide-history.js</code> were already considered and found insufficient, and why.</li>
-  <li>Apply labels: <code>kind/feature</code>, <code>area/tide</code>, <code>area/deck</code>.</li>
-  <li>If a maintainer wants to pursue this, next concrete step is a design comment proposing the response schema/reason taxonomy before any PR is opened.</li>
-</ul>
+<li>Decide on the <code>lifecycle/stale</code> label before it escalates (times out to <code>lifecycle/rotten</code> after ~30 more days, then auto-close): either <code>/remove-lifecycle stale</code> with a design comment if the feature is still wanted, or <code>/close</code> if not. This is now the most time-sensitive action.
+</li>
+<li>Ask author to confirm whether <code>/tide.js</code>/<code>/tide-history.js</code> were already considered and found insufficient (sharpens issue scope).
+</li>
+<li>Apply labels: <code>kind/feature</code>, <code>area/tide</code>, <code>area/deck</code>.
+</li>
+<li>If a maintainer wants to pursue this, next concrete step is a design comment proposing the response schema/reason taxonomy before any PR is opened.
+</li></ul>
+<h2>Advice</h2>
+<p>Live state check (2026-11-30): still <code>open</code>, only label is <code>lifecycle/stale</code>, no assignee, no milestone, no linked or cross-referenced PRs, no comments since <code>triaged_at</code>. Nothing in flight — the triage's <code>## Next steps</code> are still the right actions, but the stale label makes two of them time-sensitive (~2026-12-29 it becomes <code>lifecycle/rotten</code>, then auto-closes ~30 days later).</p>
+<p><strong>1. Label it properly and clear the stale label (one edit).</strong> Rationale: <code>Findings</code> establish this is a real feature gap, not a bug, and neither <code>kind/*</code> nor <code>area/*</code> was ever applied; <code>kind/api-change</code> exists in the repo and fits an "expose a public API" request. <code>lifecycle/stale</code> is the only label right now, and removing it is what buys the issue time.</p>
+<pre><code>gh issue edit 913 --repo kubernetes-sigs/prow \
+  --add-label &quot;kind/feature,area/tide,area/deck,kind/api-change&quot; \
+  --remove-label &quot;lifecycle/stale&quot;</code></pre>
+<p>Add <code>help wanted</code> to the same command only if a maintainer is willing to shepherd outside contributions (the issue is otherwise well-scoped enough for that).</p>
+<p><strong>2. Ask the author the scope questions from <code>## Open questions</code>.</strong> Rationale: the <code>[cause]</code> finding says <code>/tide.js</code> already exposes pool-shaped data, so the first thing to settle is whether the author knows about it and why scanning it is insufficient; the schema/route questions drive most of the implementation effort.</p>
+<pre><code>gh issue comment 913 --repo kubernetes-sigs/prow --body &quot;$(cat &lt;&lt;&#x27;EOF&#x27;
+&gt; *This was generated by AI during triage.*
 
+Thanks for the write-up. Two things before this can be scoped into an implementable design:
+
+- Deck already serves `/tide.js` and `/tide-history.js` (`cmd/deck/main.go:554-555`), which dump all Tide pools including per-PR `Action` and `Blockers`, plus the `tide` commit status, whose description carries a free-text blocking reason (`pkg/tide/status.go`, `expectedStatus`). Were those considered and found insufficient? If so, what specifically is missing — the per-PR lookup (avoiding a full-pool fetch), a structured/stable reason taxonomy instead of prose, or both?
+- What response shape do you have in mind? In particular: should blocking reasons be fixed reason codes (e.g. `missing-required-context`, `needs-rebase`, `blocked-by-issue`) or a free enumeration of human-readable strings? And should the route follow the existing `*.js` JSON-dump convention or a REST-ish `/tide/status?org=&amp;repo=&amp;pr=`?
+
+One constraint worth stating up front: `/tide.js` serves Tide&#x27;s in-memory state, so a per-PR endpoint would inherit the same staleness (up to one sync interval). If you need fresh evaluation per request, say so — that is a materially different design.
+EOF
+)&quot;</code></pre>
+<p><strong>3. Milestone/project.</strong> Rationale: nothing is scheduled and the repo has no milestone on the issue; skip unless a maintainer wants this on a release-tracking board. No command — this is a judgment call.</p>
+<p><strong>4. No PR to review.</strong> Rationale: timeline has no <code>cross-referenced</code>/<code>connected</code> events and no closing PR references, so there is no duplicate effort to avoid.</p>
 <h2>Open questions</h2>
 <ul>
-  <li>Should the new API report live/in-memory state only (matches <code>/tide.js</code> staleness) or trigger a fresh evaluation for the requested PR?</li>
-  <li>What response shape/taxonomy for "blocking reasons" is desired — free enumeration vs. fixed reason codes? This drives most of the implementation effort.</li>
-  <li>Should this be REST-ish (<code>/tide/status?org=&amp;repo=&amp;pr=</code>) or follow the existing <code>*.js</code> JSON-dump naming convention?</li>
-  <li>Any concern about making Tide's per-PR status easily scriptable/pollable from a load/abuse perspective, even though it's cheap in-memory data?</li>
-</ul>
-
-</body>
-</html>
+<li>Should the new API report live/in-memory state only (matches <code>/tide.js</code> staleness) or trigger a fresh evaluation for the requested PR?
+</li>
+<li>What response shape/taxonomy for "blocking reasons" is desired — free enumeration vs. fixed reason codes? This drives most of the implementation effort.
+</li>
+<li>Should this be REST-ish (<code>/tide/status?org=&amp;repo=&amp;pr=</code>) or follow the existing <code>*.js</code> JSON-dump naming convention?
+</li>
+<li>Any concern about making Tide's per-PR status easily scriptable/pollable from a load/abuse perspective, even though it's cheap in-memory data?
+</li></ul>
+</main></body></html>

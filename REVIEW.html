@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1097</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>Updates spyglass html lens to properly escape characters</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1097">kubernetes-sigs/prow#1097</a> · base <code>main</code> · head_sha <code>b24a79d379ff</code> · reviewed_at <code>2026-11-26T18:23:24Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve: escaping the whole payload with <code>html.EscapeString</code> is the right fix and makes the <code>srcdoc</code> attribute round-trip the artifact byte-for-byte.</p>
+<p>The old code escaped only <code>&quot;</code>, so any character reference already in the artifact (<code>&amp;lt;</code>, <code>&amp;quot;</code>) was decoded one level too early when the browser parsed the outer attribute. That is the exact breakage in #1096 (nested <code>iframe srcdoc</code> cut short, page blank), and it also silently turned escaped markup in an artifact into real markup. Escaping <code>&amp;</code> first, which <code>html.EscapeString</code> does, fixes both. The height-notifier script keeps working because it is injected before escaping and is escaped as part of the same string. The change is minimal, has no dependency impact, and the package plus the rest of <code>pkg/spyglass</code> test green. The two findings below are adjacent hardening, not regressions.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Replaces <code>strings.ReplaceAll(content, </code>"<code>, </code>&amp;quot;<code>)</code> with <code>html.EscapeString(content)</code> at <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html.go#L129">pkg/spyglass/lenses/html/html.go:129</a></code>, so <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&#x27;</code> and <code>&quot;</code> are escaped before the document goes into the <code>iframe</code> <code>srcdoc</code> attribute.
+</li>
+<li>Fixes #1096: character references already present in an artifact survive the attribute decode instead of being resolved one level early (the nested <code>srcdoc=&quot;...&amp;quot;...&quot;</code> case that rendered blank in Spyglass).
+</li>
+<li>Drops the now-unused <code>strings</code> import; <code>golang.org/x/net/html</code> was already imported for the tokenizer, so <code>go.mod</code>/<code>go.sum</code> are untouched.
+</li>
+<li>Adds a <code>With character references</code> test case and regenerates the golden fixtures, whose escaping changes from <code>&amp;quot;</code> to <code>&amp;#34;</code>/<code>&amp;lt;</code>/<code>&amp;amp;</code>.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Only the srcdoc payload is escaped; title, description, filename and id still reach the outer page raw</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html.go#L131-L132">pkg/spyglass/lenses/html/html.go:131-132</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/template.html#L10">pkg/spyglass/lenses/html/template.html:10</a>,16</code>
+</li>
+<li>concern: <code>doc.Title</code> (the artifact's <code>&lt;title&gt;</code> text, entity-decoded by the tokenizer, or the filename) is interpolated into <code>&lt;h6&gt;{{.Title}}&lt;/h6&gt;</code> and the meta description into <code>title=&quot;%s&quot;</code> with no escaping, into the deck page itself rather than the sandboxed iframe. A title of <code>&amp;lt;b&amp;gt;</code> therefore renders as markup, and a description containing <code>&amp;quot;</code> breaks out of the <code>abbr</code> attribute. Same class of bug as #1096 on the path this PR leaves alone; pre-existing, so it does not block this change.
+</li>
+<li>excerpt:<pre><code>if description != &quot;&quot; {
+    doc.Title = doc.Title + fmt.Sprintf(` &lt;abbr class=&quot;icon material-icons&quot; title=&quot;%s&quot;&gt;info&lt;/abbr&gt;`, description)
+}
+
+&lt;td ...&gt;&lt;h6&gt;{{.Title}}&lt;/h6&gt;&lt;/td&gt;
+&lt;iframe srcdoc=&quot;{{.Content}}&quot; title=&quot;{{.Filename}}&quot; ... id=&quot;{{.ID}}&quot; ...&gt;&lt;/iframe&gt;</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>The new test pins the escaped spelling, not the round-trip property from the issue</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html_test.go#L103-L111">pkg/spyglass/lenses/html/html_test.go:103-111</a></code>
+</li>
+<li>concern: #1096 asked for "decoding the srcdoc once should give back the original bytes exactly"; the test only compares generated golden fixtures, so the invariant is implied rather than asserted (and the fixtures are produced by the implementation with <code>UPDATE=true</code>). I verified the property holds by decoding the rendered <code>srcdoc</code> attribute back with <code>x/net/html</code>; a one-line assertion would pin it against future regressions.
+</li>
+<li>excerpt:<pre><code>{
+    name: &quot;With character references&quot;,
+    artifacts: []FakeArtifact{
+        {
+            path:    &quot;https://s3.internal/bucket/file.html&quot;,
+            content: []byte(`&lt;body&gt;&lt;p&gt;Use &amp;lt;b&amp;gt; for bold&lt;/p&gt;&lt;iframe srcdoc=&quot;&lt;p title=&amp;quot;x&amp;quot;&gt;hi&lt;/p&gt;&quot;&gt;&lt;/iframe&gt;&lt;/body&gt;`),
+        },
+    },
+},</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<ul>
+<li>smg247's review comment asked for the trailing comment line to explain why <code>&amp;</code> must be escaped instead of restating the call, and for "iframes" → "iframe's". Head <code>b24a79d</code> addresses both: the comment now reads "&amp; has to be escaped as well as \", otherwise character references already in the document (e.g. a nested srcdoc's &amp;quot;) are decoded one level too early."
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Round-trip holds: rendering an artifact containing <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;amp;</code>, <code>&quot;</code> and <code>&#x27;</code> and reading the iframe's <code>srcdoc</code> attribute back with <code>x/net/html</code> yields exactly <code>injectHeightNotifier(&lt;original bytes&gt;, id)</code>.
+</li>
+<li><code>x/net/html.EscapeString</code> escapes exactly <code>&amp; &#x27; &lt; &gt; &quot;</code> and <code>\r</code> (as <code>&amp;#13;</code>), and documents <code>UnescapeString(EscapeString(s)) == s</code>, so nothing is lost and carriage returns are preserved instead of being normalised by the parser.
+</li>
+<li>The injected notifier script is escaped with the rest of the payload and decodes back verbatim, so <code>parent.postMessage</code> height reporting still works.
+</li>
+<li>The lens uses <code>text/template</code>, not <code>html/template</code>, so there is no second escaping layer: content is escaped exactly once, after <code>injectHeightNotifier</code> and before the template executes.
+</li>
+<li>Escaping <code>&lt;</code>/<code>&gt;</code> is safe because they sit in a quoted attribute value: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/common.go#L138-L141">common.go:138-141</a></code> wraps <code>lens.Body</code> in <code>template.HTML</code> and writes it out untouched, nothing in prow sanitizes or re-parses lens output, and the browser decodes the attribute before parsing the <code>srcdoc</code> document, so the iframe receives the identical HTML.
+</li>
+<li>The only cost is output size: escaping markup and quotes roughly doubles the rendered body for tag-dense HTML (43 KB -&gt; 79 KB on a synthetic sample) - page weight, not rendering behaviour.
+</li>
+<li>The nested-iframe case from #1096 is now a test; the new golden shows <code>&amp;amp;quot;</code> in the outer attribute, i.e. one decode restores the original <code>&amp;quot;</code>.
+</li>
+<li><code>rg</code> over the repo finds <code>srcdoc</code> only in this lens, so no sibling lens needs the same treatment. The markdown lens also emits <code>template.HTML</code>, but that is outside this PR's scope and unrelated to the escape being changed here.
+</li>
+<li><code>go test ./pkg/spyglass/...</code> passes, <code>gofmt -l pkg/spyglass/lenses/html/</code> and <code>go vet ./pkg/spyglass/lenses/html/</code> are clean.
+</li>
+<li>The <code>.yaml</code> fixture extension holding raw HTML (and the stale <code>./prow/spyglass/...</code> path in the test's failure message) are pre-existing and unchanged by this PR.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Do you want the title/description escaping fixed in this PR, since it is the same "escape what the artifact controls" bug and the file is already open, or tracked as a follow-up issue against the html lens?
+</li>
+<li>Is a golden fixture enough here, or should the test also assert the <code>srcdoc</code>-decodes-back-to-original property that #1096 spells out?
+</li></ul>
+<h2>Followups</h2>
+<p>Recorded 2026-11-30, after #1097 merged as <code>6dceccd023bddef7f0d2afe6b8302d749132ef84</code>. Four accepted, one skipped (lens-author documentation in <code>site/content/en/docs/spyglass/write-a-lens.md</code>).</p>
+<h3>1. Switch the html lens to html/template (Mode: deliver)</h3>
+<ul>
+<li>category: tech-debt
+</li>
+<li>necessity: should
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html.go#L129">pkg/spyglass/lenses/html/html.go:129</a></code>, <code>pkg/spyglass/lenses/html/template.html</code>
+</li>
+<li>why: closes the <code>should-fix</code> finding that merged unfixed (<code>Title</code>, <code>Filename</code>, <code>ID</code> and the meta description still reach the page raw) and replaces the hand-rolled escape with the standard mechanism; <code>html/template</code> treats <code>srcdoc</code> as an HTML context (<code>$GOROOT/src/html/template/attr.go</code>, <code>&quot;srcdoc&quot;: contentTypeHTML</code>) and escapes it once with the same spelling as the current code.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1097 (&quot;Updates spyglass html lens to properly escape characters&quot;, merged as 6dceccd0), replace the html lens&#x27;s hand-rolled escaping with html/template.
+
+Context: pkg/spyglass/lenses/html/html.go:129 does `doc.Content = html.EscapeString(doc.Content)` before feeding documents to a text/template that renders `&lt;iframe srcdoc=&quot;{{.Content}}&quot;&gt;` (pkg/spyglass/lenses/html/template.html:16). Go&#x27;s html/template understands `srcdoc` as an HTML context (&quot;srcdoc&quot;: contentTypeHTML in src/html/template/attr.go) and escapes it exactly once with the same spelling as golang.org/x/net/html.EscapeString. Meanwhile `doc.Title` (rendered as `&lt;h6&gt;{{.Title}}&lt;/h6&gt;`) and the meta description (concatenated into `title=&quot;%s&quot;` at html.go:131-132) still reach the page unescaped, so a title of `&amp;lt;b&amp;gt;` renders as markup and a description containing `&quot;` breaks out of the abbr attribute.
+
+Tasks:
+1. Switch pkg/spyglass/lenses/html/html.go from `text/template` to `html/template`. The package already imports `golang.org/x/net/html` under the name `html`, so alias the stdlib import (e.g. `htmltemplate &quot;html/template&quot;`).
+2. Delete the explicit `html.EscapeString` call on `doc.Content`; html/template escapes the srcdoc context, and keeping both would double-escape.
+3. Add a `Description` field to the `document` struct, stop building the `&lt;abbr&gt;` markup in Go, and render it from template.html with `{{if .Description}}&lt;abbr class=&quot;icon material-icons&quot; title=&quot;{{.Description}}&quot;&gt;info&lt;/abbr&gt;{{end}}` next to the title in the `&lt;h6&gt;`.
+4. Keep `Content` a plain string (do not wrap it in `template.HTML`).
+5. Regenerate fixtures with `UPDATE=true go test ./pkg/spyglass/lenses/html/... -run TestRenderBody` and review the diff: the srcdoc escaping spelling must be byte-identical to the current goldens.
+6. Add test cases proving an artifact `&lt;title&gt;` containing `&amp;lt;b&amp;gt;` and a meta description containing `&amp;quot;` render as escaped text / an intact attribute. Parse `Body()` output with golang.org/x/net/html rather than only comparing goldens.
+
+Acceptance criteria:
+- `go test ./pkg/spyglass/...` passes; `gofmt -l` and `go vet` are clean for the package.
+- No golden srcdoc line changes spelling versus the merged fixtures.
+- A title/description containing `&lt;`, `&amp;` or `&quot;` no longer produces markup in the rendered page, demonstrated by a test.
+- The `abbr` markup comes from template.html, not from Go string concatenation.
+
+Scope guard: do not change the iframe sandbox, the height notifier, the filename/ID derivation, or any other lens. If html/template&#x27;s srcdoc escaping differs from the current goldens in any way, stop and report the diff instead of regenerating fixtures.</code></pre>
+</li></ul>
+<h3>2. Derive the document name from JobPath instead of CanonicalLink (Mode: deliver)</h3>
+<ul>
+<li>category: cleanup
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html.go#L90">pkg/spyglass/lenses/html/html.go:90</a></code>
+</li>
+<li>why: with a GCS credentials file deck signs artifact URLs, so <code>filepath.Base(artifact.CanonicalLink())</code> returns <code>report.html?X-Goog-Algorithm=...&amp;X-Goog-Signature=...</code>; that query string becomes the section heading, the iframe id and the id literal inside the injected notifier script. <code>StorageArtifact.JobPath()</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/storageartifact.go#L123">pkg/spyglass/storageartifact.go:123</a></code>) already returns the clean path.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1097 (merged as 6dceccd0), derive the html lens&#x27;s per-document name and ID from the artifact&#x27;s job path rather than its canonical link.
+
+Context: pkg/spyglass/lenses/html/html.go:90 does `name := filepath.Base(artifact.CanonicalLink())`, and `doc.ID` is `fmt.Sprintf(&quot;%s-%d&quot;, name, id)`. For storage artifacts the canonical link is a signed URL whenever deck has a GCS credentials file (see opener.SignedURL in pkg/io/opener.go, which calls storage.SignedURL), so filepath.Base yields `report.html?X-Goog-Algorithm=...&amp;X-Goog-Credential=...&amp;X-Goog-Signature=...`. That string becomes the section heading (template.html:10), the iframe&#x27;s title and id, and the `&quot;id&quot;: &quot;%s&quot;` literal inside the injected notifier script (html.go:176). StorageArtifact.JobPath() returns the clean artifact path within the job.
+
+Tasks:
+1. Use `filepath.Base(artifact.JobPath())` as the display name when JobPath() is non-empty, falling back to `filepath.Base(artifact.CanonicalLink())` otherwise. Keep the current behaviour for artifacts whose JobPath is empty.
+2. Keep `doc.ID` unique per artifact index, as today.
+3. Extend the test FakeArtifact with separate path and canonical-link fields (it currently returns one field for both), then add a case where CanonicalLink() is `https://storage.googleapis.com/bucket/file.html?X-Goog-Signature=abc&amp;X-Goog-Expires=1` and JobPath() ends in `file.html`; assert the rendered heading and iframe id contain neither `?` nor `X-Goog-`.
+
+Acceptance criteria:
+- `go test ./pkg/spyglass/...` passes; gofmt/go vet clean.
+- New test shows a clean name and the existing fixtures are unchanged (regenerate only if the ID derivation legitimately changes).
+
+Scope guard: do not change artifact fetching, the JobPath implementations, the escaping, or other lenses.</code></pre>
+</li></ul>
+<h3>3. Probe the srcdoc invariant and escaping edge cases (Mode: probe)</h3>
+<ul>
+<li>category: tests
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/html_test.go#L80-L175">pkg/spyglass/lenses/html/html_test.go:80-175</a></code>
+</li>
+<li>why: #1096 asked for "decoding the srcdoc once should give back the original bytes exactly" and the merged test only pins generated goldens; a probe reaches entity references, CR/CRLF, invalid UTF-8, empty documents and hostile filenames that the goldens never touch.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1097 (merged as 6dceccd0), write throwaway probe tests for the html lens in pkg/spyglass/lenses/html to find real escaping bugs. These tests are a means, not a deliverable.
+
+Context: pkg/spyglass/lenses/html/html.go injects a height notifier into artifact content and then escapes the whole string before it is placed in `&lt;iframe srcdoc=&quot;{{.Content}}&quot;&gt;` (template.html:16). Escaping currently happens via html.EscapeString; if the &quot;switch to html/template&quot; followup has already landed, probe that version instead. The height notifier script interpolates `doc.ID` (derived from the artifact filename) into a JS string literal.
+
+Exercise at least these behaviours, each by rendering through Lens{}.Body and re-parsing the output with golang.org/x/net/html:
+1. Round-trip: the iframe&#x27;s srcdoc attribute equals injectHeightNotifier(original content, id) byte for byte for content containing `&amp;lt;`, `&amp;gt;`, `&amp;amp;`, `&amp;quot;`, `&amp;#39;`, `&amp;nbsp;`.
+2. Literal `&quot;`, `&#x27;`, backslash, `\r`, `\r\n`, a multibyte string, a string with an invalid UTF-8 byte, and a NUL byte.
+3. Empty artifact, whitespace-only artifact, and the nested `&lt;iframe srcdoc=&quot;...&amp;quot;...&quot;&gt;` case from issue #1096.
+4. Content ending in an unclosed `&lt;!--` comment or an open `&lt;script&gt;` tag, so the notifier is appended inside it.
+5. Filenames containing `&quot;`, `&lt;`, `&amp;`, `&lt;/script&gt;` and a newline; check the rendered page still has exactly one iframe per artifact, the srcdoc attribute is intact, and the injected script still parses (or at least that the damage is described precisely).
+6. Consistency between the iframe&#x27;s id attribute and the id sent in the postMessage payload.
+
+A real bug is: round-trip broken, artifact markup or entities rendered differently inside the iframe, notifier script syntactically broken or detached from its document, or an id mismatch between the iframe and the message.
+
+Acceptance criteria:
+- Every behaviour above is exercised and each result classified as pass or as a real bug with the failing case recorded verbatim.
+- If real bugs are found, apply only the minimal fix and report the failing case so it can be turned into a permanent regression test.
+- If no real bugs are found, no files are changed.
+
+Scope guard: delete the probe tests before finishing; do not refactor the lens, do not add a generic test harness, do not change escaping semantics beyond a minimal bug fix, and do not touch other lenses.</code></pre>
+</li></ul>
+<h3>4. Drop allow-same-origin from the html lens iframe sandbox (Mode: deliver)</h3>
+<ul>
+<li>category: security
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b24a79d379ffa661b558b7f8c5070466b3e8289d/pkg/spyglass/lenses/html/template.html#L16">pkg/spyglass/lenses/html/template.html:16</a></code>
+</li>
+<li>why: <code>allow-scripts</code> plus <code>allow-same-origin</code> let the framed document remove its own sandbox attribute and reload, so artifact HTML from a PR job currently runs with deck's origin; the notifier only needs <code>parent.postMessage</code> and <code>offsetHeight</code>, both of which work from an opaque origin. Needs validation against real artifacts before shipping.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1097 (merged as 6dceccd0), evaluate removing allow-same-origin from the html lens iframe sandbox and ship it only if real artifacts still render.
+
+Context: pkg/spyglass/lenses/html/template.html:16 renders `&lt;iframe srcdoc=&quot;{{.Content}}&quot; ... sandbox=&quot;allow-scripts allow-popups allow-same-origin&quot; ...&gt;`. Per MDN, allow-scripts together with allow-same-origin lets the framed document remove its own sandbox attribute and reload, so the sandbox does not constrain artifact HTML produced by PR jobs: it runs with deck&#x27;s origin and can reach the parent document. The lens&#x27;s content only needs: the injected notifier running `parent.postMessage({height, id})`, the `window.self === window.top` identity check, and `document.getElementById(&quot;wrapper&quot;).offsetHeight`, all of which work in an opaque-origin document. Relative &lt;img&gt;/&lt;link rel=stylesheet&gt; still load, because subresource loads are not origin-checked; relative fetch()/XHR, localStorage and cookies would break.
+
+Tasks:
+1. Change the sandbox attribute to `allow-scripts allow-popups`.
+2. Build local fixtures that exercise the patterns Spyglass actually serves: a nested `&lt;iframe srcdoc=&quot;...&quot;&gt;`, a relative &lt;img&gt; and &lt;link rel=&quot;stylesheet&quot;&gt;, an inline &lt;script&gt;, and document.write. Render them through Lens{}.Body and embed the result in a page that exercises the parent-side message handler from pkg/spyglass/lenses/html/html.ts.
+3. Verify in a real browser that the iframe resizes (height message received and iframe id matched) and that the fixture renders; if no browser is available, say so explicitly and do not claim it was verified.
+4. Add a test asserting the sandbox attribute value, and document the trade-off: a short comment in template.html and a note wherever the html lens is described for users.
+5. In the PR description, state which artifact behaviours now break (relative fetch/XHR, localStorage, cookies) and why that is acceptable.
+
+Acceptance criteria:
+- The browser check above passes, or the change is abandoned and the findings are reported instead.
+- Spelling out the sandbox attribute value in a test, and the height/resize path is either verified or explicitly called unverified.
+
+Scope guard: do not remove allow-scripts or allow-popups, do not change the escaping, the notifier body, the filename/ID derivation, or other lenses. Do not claim verification you did not perform.</code></pre>
+</li></ul>
+</main></body></html>

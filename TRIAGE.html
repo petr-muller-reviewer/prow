@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#914</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1><code>trigger</code> cannot evaluate file-dependent test selection on diffs too large</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/914">kubernetes-sigs/prow#914</a> · main_sha <code>6dceccd023bd</code> · state <code>open</code> · labels <code>kind/bug, area/plugins, area/tide, lifecycle/stale</code> · triaged_at <code>2026-11-30T12:53:19Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<h2>Verdict</h2>
+<p>accepted — a legitimate Prow bug in the <code>trigger</code> presubmit-selection path, sized Level 3 (Large). The code change is moderate, but it alters core selection semantics shared by <code>trigger</code> and the Gerrit adapter and needs a maintainer decision on fallback policy and user-facing feedback. Recommended direction is a layered improved changed-files fetch (API <code>/files</code> → per-commit union → local git merge-base diff) falling back to conservative "run conditionals" plus a deduplicated notice only if every exact method fails.</p>
+<h2>What the issue reports</h2>
+<ul>
+<li>On a PR whose diff GitHub cannot generate (<code>422 Unprocessable Entity</code>, <code>field: diff</code>, <code>code: not_available</code>), <code>trigger</code> aborts all presubmit selection and posts nothing to the PR.
+</li>
+<li>Observed on openshift/origin#31581: 2 changed files but ~529k additions / ~535k deletions, for <code>/retest-required</code> and <code>/test ?</code>; every path needing the changed-file list is affected (PR push, <code>/test</code>, <code>/test all</code>, <code>/ok-to-test</code>).
+</li>
+<li>The shared deferred changed-files provider fetches via <code>GET .../pulls/{n}/files</code>; <code>FilterPresubmits</code> treats the resulting <code>ShouldRun</code> error as fatal for the whole list, not just the conditional job.
+</li>
+<li>Impact: CI cannot be triggered at all on such PRs, and manual retriggers fail silently.
+</li>
+<li>Requested behavior: do not be silent, and conservatively assume conditionally triggered jobs should run when selection cannot be evaluated.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">reproducibility</span>GitHub 422 diff not_available on a real PR</h3>
+<ul>
+<li>detail: openshift/origin#31581 has 2 files but ~1.06M changed lines; GitHub returns 422 with <code>field: diff</code>, <code>code: not_available</code>, and both <code>/retest-required</code> and <code>/test ?</code> fail with <code>error getting pull request changes: return code not 2XX: 422 Unprocessable Entity</code>.
+</li>
+<li>evidence: hook log excerpts and the GitHub JSON response quoted in #914.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>FilterPresubmits aborts the whole selection on the first ShouldRun error</h3>
+<ul>
+<li>detail: <code>pjutil.FilterPresubmits</code> returns <code>nil, fmt.Errorf(&quot;%s: should run: %w&quot;, ...)</code> on the first <code>Presubmit.ShouldRun</code> error, discarding presubmits already selected; the error propagates to hook and nothing is posted to the PR.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/pjutil/filter.go#L210-L223">pkg/pjutil/filter.go:210-223</a></code>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>changed-files fetch is a hard dependency GitHub cannot satisfy for huge diffs</h3>
+<ul>
+<li>detail: <code>NewGitHubDeferredChangedFilesProvider</code> → <code>GetPullRequestChanges</code> → <code>GET /repos/{o}/{r}/pulls/{n}/files</code>; the 422 is deterministic and recurs on every retrigger/sync until the diff shrinks, so it is not a transient failure to retry.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/config/jobs.go#L664-L682">pkg/config/jobs.go:664-682</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/github/client.go#L2685-L2706">pkg/github/client.go:2685-2706</a></code>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>trigger call sites and the /test ? path</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/plugins/trigger/generic-comment.go#L161">pkg/plugins/trigger/generic-comment.go:161</a>,265-284</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/plugins/trigger/pull-request.go#L396-L425">pkg/plugins/trigger/pull-request.go:396-425</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/pjutil/filter.go#L50">pkg/pjutil/filter.go:50</a></code>
+</li>
+<li>excerpt:<pre><code>toTest, err := FilterPresubmits(HonorOkToTest(trigger), c.GitHubClient, gc.Body, pr, presubmits, c.Logger)
+if err != nil {
+    return err
+}</code></pre>
+</li>
+<li>detail: <code>/test ?</code> runs selection before <code>addHelpComment</code>, so the help message is never produced; <code>buildAll</code> (PR push / ok-to-test) fails the same way.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>local-git fallback primitives already exist</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/plugins/trigger/trigger.go#L206">pkg/plugins/trigger/trigger.go:206</a></code> (<code>GitClient git.ClientFactory</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/cmd/hook/main.go#L155">cmd/hook/main.go:155</a></code> (hook wires a factory backed by the persistent in-repoconfig cache), <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/git/v2/interactor.go#L575">pkg/git/v2/interactor.go:575</a></code> (<code>Diff</code> runs <code>git diff head sha --name-only</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/config/inrepoconfig.go#L145-L186">pkg/config/inrepoconfig.go:145-186</a></code> (fetches base/head commits and merges into a cached clone)
+</li>
+<li>detail: a local-git fallback needs no new plumbing. Caveats: <code>Diff</code> is two-dot while GitHub <code>/files</code> is three-dot (merge base), so a merge-base-aware helper is required; rename handling (<code>-M</code> + old paths) must match GitHub/Gerrit; and clone/fetch cost lands on hook's request path (acceptable only as a rare, bounded fallback).
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>per-commit file list is an exact, cheap fallback before local git</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/github/client.go#L5057">pkg/github/client.go:5057</a></code> (<code>ListPullRequestCommits</code>), <code>:2949</code> (<code>GetSingleCommit</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/github/types.go#L1412">pkg/github/types.go:1412</a></code> (<code>RepositoryCommit.Files</code>)
+</li>
+<li>detail: unioning per-commit <code>Files</code> lists filenames without rendering the PR-level diff; for the 2-file reported PR this yields 2 names cheaply. This is the layered strategy proposed in #707.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>error classification hook already exists</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/github/client.go#L1031">pkg/github/client.go:1031</a></code> (<code>IsUnprocessableEntity</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/github/types.go#L99-L110">pkg/github/types.go:99-110</a></code> (<code>ClientError</code> with <code>errors[].resource/field/code</code>)
+</li>
+<li>detail: the sub-error fields are parsed but unexported, so a precise <code>IsDiffNotAvailable</code> (422 + <code>field=diff</code>, <code>code=not_available</code>) is a small addition and lets the fallback trigger only on the deterministic case, not on transient errors.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>#930 fixed only the Tide blast radius</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#930
+</li>
+<li>relevance: merged 2026-09-13; excludes only the affected PR from a subpool instead of dropping the whole subpool, and explicitly left the <code>trigger</code>/<code>approve</code> behavior as follow-up.
+</li></ul>
+<h3><span class="tag c-blue">related-issue</span>#937 / #938 track the Tide status gap</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#937 (issue), kubernetes-sigs/prow#938 (open PR)
+</li>
+<li>relevance: an excluded PR's <code>tide</code> status is wrong/silent and retried forever; any fix must keep <code>Presubmit.ShouldRun</code> returning the error so Tide can still detect and report it.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>#707 is the approve/file-list cousin</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#707
+</li>
+<li>relevance: handles the GitHub file-list truncation limit for <code>approve</code> (silent approval bypass); same "changed files unavailable" family and a directly reusable per-commit-union strategy. The issue comment notes <code>approve</code> hits the same 422.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Cross-references via issue timeline: #930 (merged), #937/#938 (Tide status), #707 (approve); no open PR addresses the <code>trigger</code> side, so #914 is not a duplicate.
+</li>
+<li>Searches run: "diff too large", "GetPullRequestChanges 422", "should_run changed files error", "pull request changes 422", "changed files", "run_if_changed trigger" — only #914/#937 and the Tide PRs surfaced.
+</li>
+<li>Current abort-on-error is intentional and tested: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/pjutil/filter_test.go#L286">pkg/pjutil/filter_test.go:286</a></code> has <code>error detecting if something should run</code> cases that assert <code>changesError =&gt; expectErr=true</code>; the fix must deliberately update that contract and add fallback cases.
+</li>
+<li>Tide after #930 excludes only the affected PR (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/tide/tide.go#L1783-L1796">pkg/tide/tide.go:1783-1796</a></code>); the "blocks the whole subpool" part of the issue is already fixed.
+</li>
+<li>Gerrit adapter shares <code>pjutil.FilterPresubmits</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/gerrit/adapter/adapter.go#L736">pkg/gerrit/adapter/adapter.go:736</a>,750</code>) but already has an exact <code>ChangedFilesProvider</code> from the Gerrit API (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6dceccd023bddef7f0d2afe6b8302d749132ef84/pkg/gerrit/client/client.go#L814">pkg/gerrit/client/client.go:814</a></code>), so it should be unaffected in practice.
+</li>
+<li>GitHub Enterprise / deployment-specific config ruled out: the failure is GitHub.com's diff generation, independent of Prow config.
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Remove <code>lifecycle/stale</code> (the bot applied it 2026-11-30; this is an active, valid bug).
+</li>
+<li>Implement the layered fallback instead of aborting or blanket conservative-run:
+<ol>
+<li><code>GET .../files</code> (current behavior).
+</li>
+<li>On 422 <code>diff</code>/<code>not_available</code>, union per-commit <code>Files</code> via <code>ListPullRequestCommits</code> + <code>GetSingleCommit</code>; exact and cheap for huge-line / small-file-count PRs.
+</li>
+<li>If still unavailable, compute <code>git diff $(git merge-base base head)..head --name-only</code> from the cached trigger <code>ClientFactory</code> clone; bounded, fallback-only. Add a merge-base-aware helper (do not reuse two-dot <code>RepoClient.Diff</code> as-is) and handle renames (<code>-M</code>, include old paths).
+</li>
+<li>If both exact methods fail, conservatively run all conditionally-triggered presubmits and post a deduplicated notice (comment and/or status).
+</li></ol>
+</li>
+<li>Add <code>github.IsDiffNotAvailable(err)</code> (422 + <code>field=diff</code>, <code>code=not_available</code>) so the fallback fires only on the deterministic case; other errors keep aborting/retrying.
+</li>
+<li>Do the fallback in the selection layer but keep <code>Presubmit.ShouldRun</code> returning the error, so Tide (#937/#938) can still report the exclusion.
+</li>
+<li>Tests: <code>pkg/github</code> classifier; <code>pjutil.FilterPresubmits</code> fallback plus updates to the two existing "expectErr" cases; <code>trigger</code> comment path and <code>buildAll</code>; per-commit union; merge-base diff.
+</li>
+<li>Bound the rescue path: per-repo singleflight around clones/<code>merge-base</code>, and only invoke it after the API paths fail.
+</li>
+<li>Coordinate with #937/#938 so <code>trigger</code> and Tide describe the same root cause.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Fallback breadth: trigger only on 422 <code>diff</code>/<code>not_available</code>, or on any changed-files fetch error? (Recommend the former to avoid CI floods on transient failures.)
+</li>
+<li>Ordering: is the per-commit union acceptable as the primary exact fallback with local git as the second resort, or should local git come first after <code>/files</code>?
+</li>
+<li>On total failure, what user-facing signal: PR comment, status context, or both, and how deduplicated across repeated <code>/retest</code>?
+</li>
+<li>Should <code>/test ?</code> still render the help listing when classification is approximate, and how should it be annotated?
+</li>
+<li>Does <code>approve</code> (same 422, see issue comment/#707) get this treatment here or in a separate issue?
+</li></ul>
+</main></body></html>

@@ -31,17 +31,17 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>peribolos: add --ignore-repos flag for team repo reconciliation</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/802">kubernetes-sigs/prow#802</a> · base <code>main</code> · head_sha <code>28dd406ae653</code> · reviewed_at <code>2026-11-01T23:20:43Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/802">kubernetes-sigs/prow#802</a> · base <code>main</code> · head_sha <code>28dd406ae653</code> · reviewed_at <code>2026-12-01T12:20:31Z</code></div>
 <div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-red">gate: do-not-merge</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#802
 title: &quot;peribolos: add --ignore-repos flag for team repo reconciliation&quot;
 head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
 base: main
-reviewed_at: 2026-11-01T23:20:43Z
+reviewed_at: 2026-12-01T12:20:31Z
 verdict: request-changes
 gate:
   decision: do-not-merge
-  gated_at: 2026-11-02T12:32:36Z
+  gated_at: 2026-12-01T12:37:52Z
   gated_head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
   reviewed_head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
 refresh_log:
@@ -52,17 +52,21 @@ refresh_log:
   - old_sha: fccd7841c84dca2990f854c949f3cbb66b25d202
     new_sha: 28dd406ae653902cd35767d540f99ce26cec1686
     at: 2026-11-01T23:20:43Z
-    summary: Rebased onto main c06373a3e and force-pushed twice on 2026-11-01. Adopted upstream&#x27;s typed RepoVisibility constant and go 1.27&#x27;s SplitSeq, dropped the local Repo.Visibility field (upstream now provides it). PR hunks otherwise unchanged; want-only gap and undisclosed flags remain.</code></pre></details>
+    summary: Rebased onto main c06373a3e and force-pushed twice on 2026-11-01. Adopted upstream&#x27;s typed RepoVisibility constant and go 1.27&#x27;s SplitSeq, dropped the local Repo.Visibility field (upstream now provides it). PR hunks otherwise unchanged; want-only gap and undisclosed flags remain.
+  - old_sha: 28dd406ae653902cd35767d540f99ce26cec1686
+    new_sha: 28dd406ae653902cd35767d540f99ce26cec1686
+    at: 2026-12-01T12:20:31Z
+    summary: No code changes; the 30-day stale timer expired and k8s-triage-robot moved the PR from lifecycle/stale to lifecycle/rotten. All findings unchanged, and the 2026-11-02 do-not-merge gate still applies.</code></pre></details>
 <h2>Gate</h2>
 <p><strong>Decision: do-not-merge</strong> — both blocking findings from the review still stand unchanged at <code>28dd406ae</code>, and one of them is an access-control over-grant in the two undeclared flags.</p>
-<p>All findings were originally raised at <code>fccd7841</code> and re-verified against <code>28dd406ae</code> (the 2026-11-01 rebase touched three style lines only). The private/internal sets are still populated exclusively from the team's current repos, so a private or internal repo newly declared for a team is still granted despite <code>--ignore-private-repos</code>/<code>--ignore-internal-repos</code>; the PR body still documents only <code>--ignore-repos</code>. Issue discussion shows the extra flags were requested (<code>StarMiner99</code>, 2026-07-16), so they are not arbitrary, but the description never says so and the flags' failure mode is silent over-granting of repository access. The rest of the PR (<code>--ignore-repos</code> itself) is sound, opt-in, and well tested.</p>
+<p>Re-confirmed 2026-12-01: the head is still <code>28dd406ae</code>, with no commits, force-pushes, reviews, or inline comments since the 2026-11-02 gate. Findings were originally raised at <code>fccd7841</code> and re-verified against <code>28dd406ae</code> (the 2026-11-01 rebase touched three style lines only). The private/internal sets are still populated exclusively from the team's current repos, so a private or internal repo newly declared for a team is still granted despite <code>--ignore-private-repos</code>/<code>--ignore-internal-repos</code>; the PR body still documents only <code>--ignore-repos</code>. Issue discussion shows the extra flags were requested (<code>StarMiner99</code>, 2026-07-16), so they are not arbitrary, but the description never says so and the flags' failure mode is silent over-granting of repository access. The rest of the PR (<code>--ignore-repos</code> itself) is sound, opt-in, and well tested.</p>
 <p><strong>Gating items</strong></p>
 <ul>
-<li>[blocking] want-only private/internal grant gap — <code>cmd/peribolos/main.go:1767-1795</code> (<code>REVIEW.md</code>). Current code still builds <code>privateRepos</code>/<code>internalRepos</code> only from <code>ListTeamReposBySlug</code> (the "have" side) and skips those names only in the "want" loop, so a private/internal repo present in <code>team.Repos</code> but not yet granted is still added. Tests cover only the have side (<code>cmd/peribolos/main_test.go:4195-4244</code>); no want-only case exists. Disposition: blocks merge.
+<li>[blocking] want-only private/internal grant gap — <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1767-L1795">cmd/peribolos/main.go:1767-1795</a></code> (<code>REVIEW.md</code>). Current code still builds <code>privateRepos</code>/<code>internalRepos</code> only from <code>ListTeamReposBySlug</code> (the "have" side) and skips those names only in the "want" loop, so a private/internal repo present in <code>team.Repos</code> but not yet granted is still added. Tests cover only the have side (<code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main_test.go#L4195-L4244">cmd/peribolos/main_test.go:4195-4244</a></code>); no want-only case exists. Disposition: blocks merge.
 </li>
-<li>[blocking] undisclosed scope beyond issue #737 — <code>cmd/peribolos/main.go:66-68,97-100</code> (<code>REVIEW.md</code>). PR body still lists only <code>--ignore-repos</code>. Partially mitigated by public issue comments (<code>StarMiner99</code> asking for <code>--ignore-internal-repos</code> at 2026-07-16T11:59Z; author reporting <code>--ignore-private-repos</code> added at 11:30Z), but reviewers still cannot see the extra surface from the description. Disposition: blocks merge until documented or split out.
+<li>[blocking] undisclosed scope beyond issue #737 — <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L66-L68">cmd/peribolos/main.go:66-68</a>,97-100</code> (<code>REVIEW.md</code>). PR body still lists only <code>--ignore-repos</code>. Partially mitigated by public issue comments (<code>StarMiner99</code> asking for <code>--ignore-internal-repos</code> at 2026-07-16T11:59Z; author reporting <code>--ignore-private-repos</code> added at 11:30Z), but reviewers still cannot see the extra surface from the description. Disposition: blocks merge until documented or split out.
 </li>
-<li>[should-fix] no logging when repos are skipped — <code>cmd/peribolos/main.go:1767-1782</code> (<code>REVIEW.md</code>). Unchanged. Not merge-blocking on its own, but it is what makes the two flags above fail invisibly.
+<li>[should-fix] no logging when repos are skipped — <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1767-L1782">cmd/peribolos/main.go:1767-1782</a></code> (<code>REVIEW.md</code>). Unchanged. Not merge-blocking on its own, but it is what makes the two flags above fail invisibly.
 </li></ul>
 <p><strong>Merge risk (Area 2)</strong></p>
 <ul>
@@ -95,18 +99,16 @@ refresh_log:
 </li></ul>
 <p>Since previous review:</p>
 <ul>
-<li>Code changed (<code>fccd7841</code> → <code>28dd406ae</code>) but only by rebasing onto current <code>main</code> (<code>c06373a3e</code>, 2026-11-01). Two force-pushes at 09:01:12Z and 09:52:17Z; the PR's own hunks changed in exactly three lines.
+<li>No code changes: head is still <code>28dd406ae</code>; there are no new commits, force-pushes, reviews, or inline comments since the 2026-11-01 refresh.
 </li>
-<li><code>strings.Split</code> → <code>strings.SplitSeq</code> in <code>ignoredRepos</code> (go 1.27 style, <code>main.go:172</code>), and <code>repo.Visibility == &quot;internal&quot;</code> → <code>github.RepoVisibilityInternal</code> (<code>main.go:1773</code>), using the typed <code>RepoVisibility</code> enum upstream now carries.
+<li>Lifecycle moved: <code>k8s-triage-robot</code> posted its idle-PR notice at 2026-12-01T09:31:07Z, <code>kubernetes-prow[bot]</code> removed <code>lifecycle/stale</code> and added <code>lifecycle/rotten</code> at 09:31:10–09:31:11Z. Under the bot's own rules that puts the PR on the 30-day path to auto-close (~2027-01-01) if nothing happens.
 </li>
-<li>The PR's one-line <code>Visibility</code> field on <code>pkg/github/types.go</code> was dropped: <code>main</code> already added <code>RepoVisibility</code> plus a documented <code>Repo.Visibility</code> field, so the public-API part of the undisclosed scope is gone; the two undisclosed flags remain.
-</li>
-<li>Bot activity only: <code>kubernetes-prow[bot]</code> posted the <code>APPROVALNOTIFIER</code> "NOT APPROVED" note at 2026-11-01T09:52:52Z (author self-approval does not count). No new reviews or inline comments. PR still open, still <code>lifecycle/stale</code>.
+<li>PR remains open and unmerged; the author has not commented on the PR since 2026-07-16.
 </li></ul>
 <h2>Findings</h2>
 <h3><span class="tag c-red">blocking</span>--ignore-private-repos/--ignore-internal-repos don't prevent new grants</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1767-1795</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1767-L1795">cmd/peribolos/main.go:1767-1795</a></code>
 </li>
 <li>concern: <code>privateRepos</code>/<code>internalRepos</code> sets are populated only from repos <code>ListTeamReposBySlug</code> currently returns for the team (the "have" side). The "want" loop checks <code>privateRepos.Has(repoName) || internalRepos.Has(repoName)</code> to skip updates/removals, but a private/internal repo present in <code>team.Repos</code> (want) that the team does <strong>not yet</strong> have is never added to those sets — so peribolos will still <strong>add</strong> it despite the flag. Example: <code>org.yaml</code> declares <code>team-x</code> should get <code>Write</code> on private repo <code>secret-repo</code>, <code>team-x</code> doesn't have it yet — <code>--ignore-private-repos</code> will not stop the grant. Contradicts the PR description's "skip ignored repos on both sides of the diff" claim for these two flags (true only for <code>--ignore-repos</code>, which is name-based and doesn't depend on current association). Independently flagged by all 3 specialist reviewers (code-quality, maintainability, deployment-risk) in the maintainer-review pass. No test exercises this "want-only" case. Unchanged by the rebase.
 </li>
@@ -118,7 +120,7 @@ refresh_log:
 </li></ul>
 <h3><span class="tag c-red">blocking</span>undisclosed scope expansion beyond linked issue</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:66-68,97-100</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L66-L68">cmd/peribolos/main.go:66-68</a>,97-100</code>
 </li>
 <li>concern: Issue #737 and the PR body describe only <code>--ignore-repos</code>. The diff still also adds <code>--ignore-private-repos</code> and <code>--ignore-internal-repos</code>, neither disclosed in the issue or the PR description (re-read 2026-11-01: body lists only <code>--ignore-repos</code>), and both carry finding #1 above. All 3 maintainer-review specialists flagged this independently as a reviewability/governance concern. Should be split into a separate PR or the description updated to justify it. Note the public-API half of this finding is now moot: the rebase dropped the PR's own <code>pkg/github/types.go</code> change because upstream landed <code>RepoVisibility</code>.
 </li>
@@ -128,13 +130,13 @@ ignoreInternalRepos   bool</code></pre>
 </li></ul>
 <h3><span class="tag c-amber">should-fix</span>no logging when repos are skipped by ignore flags</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1767-1782</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1767-L1782">cmd/peribolos/main.go:1767-1782</a></code>
 </li>
 <li>concern: Ignored/private/internal repos are silently excluded from reconciliation with no <code>logrus</code> line, unlike other reconciliation actions in this file. Reduces operator visibility when auditing dry-run (<code>--confirm=false</code>) output to understand why a repo present in config isn't being managed.
 </li></ul>
 <h3><span class="tag c-gray">nit</span>ignoredRepos manual comma-splitting undocumented</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:169-180</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L169-L180">cmd/peribolos/main.go:169-180</a></code>
 </li>
 <li>concern: <code>flagutil.Strings.Set</code> does not split on commas itself (confirmed in <code>pkg/flagutil/strings.go</code>) — it appends the raw arg once per <code>--flag=value</code> occurrence. <code>ignoredRepos</code> correctly splits/trims/lowercases itself, but duplicates logic that could largely reuse the existing (non-splitting) <code>Strings.StringSet()</code> helper. A short comment explaining the manual split would help future readers.
 </li>
@@ -145,27 +147,27 @@ ignoreInternalRepos   bool</code></pre>
 </li></ul>
 <h3><span class="tag c-gray">nit</span>configureTeamRepos growing to 8 parameters</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1753</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1753">cmd/peribolos/main.go:1753</a></code>
 </li>
 <li>concern: 3 new ignore-related params threaded through unchanged on every recursive child-team call. Consider bundling <code>ignoreRepos</code>/<code>ignorePrivateRepos</code>/<code>ignoreInternalRepos</code> into a small struct if more ignore knobs are added later.
 </li></ul>
 <h3><span class="tag c-gray">nit</span>cmp.Diff argument order reversed in new test</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main_test.go:201</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main_test.go#L201">cmd/peribolos/main_test.go:201</a></code>
 </li>
 <li>concern: <code>cmp.Diff(actual, expected)</code> reverses the conventional <code>cmp.Diff(want, got)</code> order used elsewhere; harmless here (sets compare symmetrically) but inconsistent with typical diff framing.
 </li></ul>
 <h3><span class="tag c-blue">question</span>have map keying vs. case-insensitive ignore matching</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1780-1789</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1780-L1789">cmd/peribolos/main.go:1780-1789</a></code>
 </li>
 <li>concern: <code>have[repo.Name]</code> is still keyed by original case while the new ignore matching is case-insensitive. Pre-existing exact-case want/have matching predates this PR — intentional, or worth revisiting given the new case-insensitive semantics layered on top?
 </li></ul>
 <h2>Resolved</h2>
 <ul>
-<li><strong>[should-fix] no typed constant for "internal" visibility literal</strong> — fixed in <code>28dd406ae</code>: the check is now <code>repo.Visibility == github.RepoVisibilityInternal</code> (<code>cmd/peribolos/main.go:1773</code>), using the typed enum upstream added (<code>pkg/github/types.go:322-333</code>).
+<li><strong>[should-fix] no typed constant for "internal" visibility literal</strong> — fixed in <code>28dd406ae</code>: the check is now <code>repo.Visibility == github.RepoVisibilityInternal</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/cmd/peribolos/main.go#L1773">cmd/peribolos/main.go:1773</a></code>), using the typed enum upstream added (<code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/pkg/github/types.go#L322-L333">pkg/github/types.go:322-333</a></code>).
 </li>
-<li><strong>[nit] new Visibility field lacks doc comment</strong> — obsolete: the rebase dropped the PR's <code>Visibility string</code> field entirely; upstream's <code>RepoVisibility</code> type, constants, and <code>Repo.Visibility RepoVisibility</code> field are all documented (<code>pkg/github/types.go:322-333,370</code>), including the <code>RepoVisibilityInternal</code> case.
+<li><strong>[nit] new Visibility field lacks doc comment</strong> — obsolete: the rebase dropped the PR's <code>Visibility string</code> field entirely; upstream's <code>RepoVisibility</code> type, constants, and <code>Repo.Visibility RepoVisibility</code> field are all documented (<code><a href="https://github.com/kubernetes-sigs/prow/blob/28dd406ae653902cd35767d540f99ce26cec1686/pkg/github/types.go#L322-L333">pkg/github/types.go:322-333</a>,370</code>), including the <code>RepoVisibilityInternal</code> case.
 </li></ul>
 <h2>Checked</h2>
 <ul>

@@ -3,11 +3,11 @@ pr: kubernetes-sigs/prow#802
 title: "peribolos: add --ignore-repos flag for team repo reconciliation"
 head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
 base: main
-reviewed_at: 2026-11-01T23:20:43Z
+reviewed_at: 2026-12-01T12:20:31Z
 verdict: request-changes
 gate:
   decision: do-not-merge
-  gated_at: 2026-11-02T12:32:36Z
+  gated_at: 2026-12-01T12:37:52Z
   gated_head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
   reviewed_head_sha: 28dd406ae653902cd35767d540f99ce26cec1686
 refresh_log:
@@ -19,13 +19,17 @@ refresh_log:
     new_sha: 28dd406ae653902cd35767d540f99ce26cec1686
     at: 2026-11-01T23:20:43Z
     summary: Rebased onto main c06373a3e and force-pushed twice on 2026-11-01. Adopted upstream's typed RepoVisibility constant and go 1.27's SplitSeq, dropped the local Repo.Visibility field (upstream now provides it). PR hunks otherwise unchanged; want-only gap and undisclosed flags remain.
+  - old_sha: 28dd406ae653902cd35767d540f99ce26cec1686
+    new_sha: 28dd406ae653902cd35767d540f99ce26cec1686
+    at: 2026-12-01T12:20:31Z
+    summary: No code changes; the 30-day stale timer expired and k8s-triage-robot moved the PR from lifecycle/stale to lifecycle/rotten. All findings unchanged, and the 2026-11-02 do-not-merge gate still applies.
 ---
 
 ## Gate
 
 **Decision: do-not-merge** — both blocking findings from the review still stand unchanged at `28dd406ae`, and one of them is an access-control over-grant in the two undeclared flags.
 
-All findings were originally raised at `fccd7841` and re-verified against `28dd406ae` (the 2026-11-01 rebase touched three style lines only). The private/internal sets are still populated exclusively from the team's current repos, so a private or internal repo newly declared for a team is still granted despite `--ignore-private-repos`/`--ignore-internal-repos`; the PR body still documents only `--ignore-repos`. Issue discussion shows the extra flags were requested (`StarMiner99`, 2026-07-16), so they are not arbitrary, but the description never says so and the flags' failure mode is silent over-granting of repository access. The rest of the PR (`--ignore-repos` itself) is sound, opt-in, and well tested.
+Re-confirmed 2026-12-01: the head is still `28dd406ae`, with no commits, force-pushes, reviews, or inline comments since the 2026-11-02 gate. Findings were originally raised at `fccd7841` and re-verified against `28dd406ae` (the 2026-11-01 rebase touched three style lines only). The private/internal sets are still populated exclusively from the team's current repos, so a private or internal repo newly declared for a team is still granted despite `--ignore-private-repos`/`--ignore-internal-repos`; the PR body still documents only `--ignore-repos`. Issue discussion shows the extra flags were requested (`StarMiner99`, 2026-07-16), so they are not arbitrary, but the description never says so and the flags' failure mode is silent over-granting of repository access. The rest of the PR (`--ignore-repos` itself) is sound, opt-in, and well tested.
 
 **Gating items**
 - [blocking] want-only private/internal grant gap — `cmd/peribolos/main.go:1767-1795` (`REVIEW.md`). Current code still builds `privateRepos`/`internalRepos` only from `ListTeamReposBySlug` (the "have" side) and skips those names only in the "want" loop, so a private/internal repo present in `team.Repos` but not yet granted is still added. Tests cover only the have side (`cmd/peribolos/main_test.go:4195-4244`); no want-only case exists. Disposition: blocks merge.
@@ -66,10 +70,9 @@ reviewer across both passes.
 - Adds ~236 lines of tests in `main_test.go` covering flag parsing, case-insensitive matching, top-level team behaviour, and child-team propagation.
 
 Since previous review:
-- Code changed (`fccd7841` → `28dd406ae`) but only by rebasing onto current `main` (`c06373a3e`, 2026-11-01). Two force-pushes at 09:01:12Z and 09:52:17Z; the PR's own hunks changed in exactly three lines.
-- `strings.Split` → `strings.SplitSeq` in `ignoredRepos` (go 1.27 style, `main.go:172`), and `repo.Visibility == "internal"` → `github.RepoVisibilityInternal` (`main.go:1773`), using the typed `RepoVisibility` enum upstream now carries.
-- The PR's one-line `Visibility` field on `pkg/github/types.go` was dropped: `main` already added `RepoVisibility` plus a documented `Repo.Visibility` field, so the public-API part of the undisclosed scope is gone; the two undisclosed flags remain.
-- Bot activity only: `kubernetes-prow[bot]` posted the `APPROVALNOTIFIER` "NOT APPROVED" note at 2026-11-01T09:52:52Z (author self-approval does not count). No new reviews or inline comments. PR still open, still `lifecycle/stale`.
+- No code changes: head is still `28dd406ae`; there are no new commits, force-pushes, reviews, or inline comments since the 2026-11-01 refresh.
+- Lifecycle moved: `k8s-triage-robot` posted its idle-PR notice at 2026-12-01T09:31:07Z, `kubernetes-prow[bot]` removed `lifecycle/stale` and added `lifecycle/rotten` at 09:31:10–09:31:11Z. Under the bot's own rules that puts the PR on the 30-day path to auto-close (~2027-01-01) if nothing happens.
+- PR remains open and unmerged; the author has not commented on the PR since 2026-07-16.
 
 ## Findings
 

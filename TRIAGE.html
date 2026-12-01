@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1091</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>override: synthetic ProwJob uses the first presubmit matching the context, ignoring the PR's base branch</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/1091">kubernetes-sigs/prow#1091</a> · main_sha <code>d4b241491bf8</code> · state <code>open</code> · labels <code>kind/bug, triage/accepted, area/plugins</code> · triaged_at <code>2026-11-30T19:14:49Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#1091
+title: &quot;override: synthetic ProwJob uses the first presubmit matching the context, ignoring the PR&#x27;s base branch&quot;
+state: open
+labels: kind/bug, triage/accepted, area/plugins
+main_sha: d4b241491bf8b10c5d489e34811e1dd77e1b23d1
+triaged_at: 2026-11-30T19:14:49Z
+verdict: accepted
+legitimacy: LEGITIMATE
+effort: 2
+recommended_labels: [kind/bug, area/plugins, &quot;help wanted&quot;]
+refresh_log:
+  - at: 2026-11-30T19:14:49Z
+    since: 2026-11-30T19:05:54Z
+    summary: &quot;Maintainer confirmed the CouldRun(pr.Base.Ref) fix and that status-only overrides must be preserved; applied kind/bug, triage/accepted, area/plugins labels.&quot;
+advice:
+  advised_at: 2026-11-30T19:12:10Z
+  based_on_triaged_at: 2026-11-30T19:05:54Z</code></pre></details>
+<h2>What the issue reports</h2>
+<ul>
+<li><code>/override &lt;context&gt;</code> builds its synthetic ProwJob from the first presubmit whose <code>Context</code> matches, ignoring the PR's base branch.
+</li>
+<li>With generated per-branch jobs sharing a context (e.g. <code>ci/prow/e2e</code> on <code>main</code> and <code>release-1.10</code>), an override on a release-branch PR creates/aborts the <code>main</code> job name.
+</li>
+<li>The GitHub status still turns green, but name-keyed consumers (OpenShift CI) and <code>abortActiveJob</code> act on the wrong job.
+</li>
+<li>Expected: filter presubmits by <code>CouldRun(pr.Base.Ref)</code> before matching context.
+</li></ul>
+<p>Since previous triage (<code>2026-11-30T19:05:54Z</code>):</p>
+<ul>
+<li>2026-11-30T19:12:12Z — <code>petr-muller</code> confirmed the <code>CouldRun(pr.Base.Ref)</code> approach and stated status-only overrides must be preserved, because overriding statuses/checks not owned by Prow is intentional.
+</li>
+<li>Maintainer applied labels <code>kind/bug</code>, <code>area/plugins</code>, <code>triage/accepted</code> (previously none).
+</li>
+<li>No new PRs or cross-references; upstream <code>main</code> unchanged since <code>d4b241491bf8b10c5d489e34811e1dd77e1b23d1</code>.
+</li></ul>
+<h2>Initial validation</h2>
+<p><strong>Assessment</strong>: LEGITIMATE</p>
+<h3>Analysis</h3>
+<p>The issue reports a concrete bug in the <code>/override</code> plugin: when multiple presubmits across different branches share a GitHub status context (common with generated per-branch jobs, e.g. <code>pull-ci-&lt;org&gt;-&lt;repo&gt;-main-e2e</code> and <code>pull-ci-&lt;org&gt;-&lt;repo&gt;-release-1.10-e2e</code> both reporting <code>ci/prow/e2e</code>), the synthetic ProwJob created by <code>/override &lt;context&gt;</code> is named after the <em>first</em> presubmit that matches the context, not the one that runs on the PR's base branch.</p>
+<p>The report is specific and actionable: it names the functions/line ranges (<code>presubmits()</code>, <code>presubmitForContext()</code>), the exact failure (right status, wrong job name), the downstream consumer affected (OpenShift CI pipeline controller), and the expected fix (filter <code>presubmits</code> with <code>CouldRun(pr.Base.Ref)</code> before matching context). The code confirms the described behavior.</p>
+<p><strong>Issue Category</strong>: Bug</p>
+<p><strong>Repository Scope Check</strong>:</p>
+<ul>
+<li>Component mentioned: <code>/override</code> plugin (<code>pkg/plugins/override</code>)
+</li>
+<li>Exists in this repo: Yes
+</li>
+<li>Relevant code paths:
+<ul>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L165-L173">pkg/plugins/override/override.go:165-173</a></code> — <code>client.presubmits</code> fetches all repo presubmits (no branch filter; <code>baseBranch</code> arg is <code>&quot;&quot;</code>)
+</li>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L176-L183">pkg/plugins/override/override.go:176-183</a></code> — <code>presubmitForContext</code> returns first context match, branch-agnostic
+</li>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L542-L557">pkg/plugins/override/override.go:542-557</a></code> — contexts loop maps a status context to only the first matching job name
+</li>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L646-L670">pkg/plugins/override/override.go:646-670</a></code> — builds the synthetic ProwJob from that presubmit and calls <code>abortActiveJob</code> with its <code>Name</code>
+</li></ul>
+</li></ul>
+<p><strong>Information Completeness</strong>:</p>
+<ul>
+<li>Sufficient detail provided: Yes
+</li>
+<li>Missing information: none material; the reporter provided a precise code-level diagnosis.
+</li></ul>
+<h3>Recommendation</h3>
+<p>Keep open and continue triage. This is a valid, well-scoped bug in code maintained in this repository, with a clear expected behavior and a suggested implementation direction. No duplicate or existing PR was found.</p>
+<p><strong>Suggested Action</strong>:</p>
+<ul>
+<li>Keep open and continue triage.
+</li></ul>
+<h2>Research findings</h2>
+<h3>How it works today</h3>
+<p><code>handle</code> in <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L441">pkg/plugins/override/override.go:441</a></code> processes <code>/override</code> and:</p>
+<ol>
+<li>Fetches the PR via <code>GetPullRequest</code>, then lists commit statuses/check-runs for <code>pr.Head.SHA</code>.
+</li>
+<li>Fetches presubmits for the repo: <code>oc.presubmits(org, repo, baseSHAGetter, sha)</code> at <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L534-L539">override.go:534-539</a></code>. <code>client.presubmits</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L165-L173">override.go:165-173</a></code>) calls <code>config.GetPresubmits</code> with <code>baseBranch=&quot;&quot;</code> and the PR's base SHA getter, returning <strong>all</strong> presubmits for the repo with no branch filtering.
+</li>
+<li>Builds a set of overridable <code>contexts</code> for each non-success status, inserting the status context <strong>and</strong> the first presubmit's <code>Name</code> whose <code>Context</code> matches (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L542-L557">override.go:542-557</a></code>, <code>break</code> on first match).
+</li>
+<li>For each status being overridden, looks up a presubmit with <code>presubmitForContext(presubmits, status.Context)</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L176-L183">override.go:176-183</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L646">override.go:646</a></code>), builds a synthetic successful ProwJob via <code>pjutil.NewPresubmit(*pr, baseSHA, *pre, ...)</code>, creates it, then calls <code>abortActiveJob(..., pre.Name)</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L650-L670">override.go:650-670</a></code>).
+</li></ol>
+<p>Both <code>presubmitForContext</code> and the <code>contexts</code> mapping iterate the full, unfiltered presubmit list, so the first presubmit in config order with a matching <code>Context</code> wins regardless of <code>pr.Base.Ref</code>.</p>
+<h3>Root cause</h3>
+<p>The presubmit list is never scoped to the PR's base branch. <code>config.Presubmit</code> carries a <code>Brancher</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/jobs.go#L459-L469">pkg/config/jobs.go:459-469</a></code>) and exposes <code>CouldRun(baseRef string) bool</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/jobs.go#L611-L613">pkg/config/jobs.go:611-613</a></code>), which delegates to <code>Brancher.ShouldRun</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/jobs.go#L502-L515">pkg/config/jobs.go:502-515</a></code>). The override plugin simply never calls it.</p>
+<p>Consequences for per-branch jobs sharing a context:</p>
+<ul>
+<li>The synthetic ProwJob's <code>Spec.Job</code> is named after the wrong branch's job (its refs still come from <code>pr</code>, so only the name is wrong).
+</li>
+<li><code>abortActiveJob</code> aborts jobs named after the wrong job, leaving the in-flight branch job running.
+</li>
+<li>The <code>contexts</code> job-name mapping only recognizes the first matching job name, so <code>/override &lt;branch-job-name&gt;</code> for a non-first branch is reported as an unknown context.
+</li>
+<li>The status is still set to success, which is why the GitHub status looks correct while name-keyed consumers (OpenShift CI) do not see it.
+</li></ul>
+<p>Conditions to reproduce: two presubmits with the same <code>context</code> but disjoint <code>branches</code>/<code>skip_branches</code>, and <code>/override &lt;context&gt;</code> on a PR whose base is a non-first branch. Confidence: high — the code path is unambiguous. Not reproduced end-to-end here (would require a ProwJob client), but existing tests exercise the same handler.</p>
+<h3>Tests and docs</h3>
+<p>Partial. <code>pkg/plugins/override/override_test.go</code> has a large table test for <code>handle</code> (<code>TestHandle</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override_test.go#L433">override_test.go:433</a></code>) plus <code>TestAbortJobsOnOverride</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override_test.go#L2331">override_test.go:2331</a></code>), but every test presubmit uses an empty <code>Brancher</code>, so branch selection is never exercised. The <code>fakeClient.presubmits</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override_test.go#L163-L167">override_test.go:163-167</a></code>) ignores its arguments and returns all configured presubmits; <code>fakeClient.Create</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override_test.go#L341">override_test.go:341</a></code>) records only <code>pj.Spec.Context</code> into a set, not the created job name, so the current tests cannot assert which job was synthesized.</p>
+<p>Note for test authors: <code>Brancher</code>'s compiled regex fields are unexported, so hand-built presubmits with <code>Branches</code>/<code>SkipBranches</code> must be passed through the exported <code>config.SetPresubmitRegexes</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/config.go#L3377">pkg/config/config.go:3377</a></code>) before calling <code>CouldRun</code>, otherwise <code>ShouldRun</code> dereferences a nil regex. Presubmits with empty branchers are safe (<code>RunsAgainstAllBranch</code> short-circuits).</p>
+<h3>Proposed approach</h3>
+<p><strong>Recommended</strong>: Filter the presubmit slice once, by branch, immediately after fetching — e.g. retain only <code>p</code> where <code>p.CouldRun(pr.Base.Ref)</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L535">override.go:535</a></code>). All downstream consumers (<code>presubmitForContext</code>, the <code>contexts</code> job-name mapping, the "already passing" set, synthetic ProwJob creation, and <code>abortActiveJob</code>) then operate on the branch-appropriate set.</p>
+<ul>
+<li>Trade-offs: <code>/override &lt;job-name&gt;</code> for a job that cannot run on the PR's base branch will now be reported as an unknown context instead of matching — this is the intended correction. If two presubmits on the <em>same</em> branch share a context, first-match still wins, but that collides already and is flagged by config validation (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/config.go#L2376-L2381">pkg/config/config.go:2376-2381</a></code>).
+</li>
+<li>Backwards compatibility: Presubmits without a <code>Brancher</code> (empty = all branches) are unaffected, so repos without per-branch context collisions see no change. Status-only overrides are preserved: when no presubmit matches the base branch, <code>pre == nil</code>, so no synthetic job is created but the status is still set to success (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L646-L680">override.go:646-680</a></code>) — this directly answers the commenter's question.
+</li>
+<li>Testing needed: extend the fake to record synthesized ProwJob names; add a regression test with two same-context presubmits on different branches asserting the synthesized <code>Spec.Job</code> and abort target are the base-branch job; add a case asserting the non-matching job name is rejected as unknown.
+</li></ul>
+<p><strong>Alternative</strong>: Thread <code>pr.Base.Ref</code> into <code>presubmitForContext</code> and into the <code>contexts</code> mapping loop instead of pre-filtering. More explicit at each site but easy to miss a call site and repeats the branch check; pre-filtering is DRY and covers every consumer in one place. (Passing <code>pr.Base.Ref</code> as <code>GetPresubmits</code>'s <code>baseBranch</code> does not solve it: that parameter only feeds in-repo config retargeting / <code>BranchesToRetarget</code>, not job selection, so filtering is still required.)</p>
+<h2>Effort assessment</h2>
+<p><strong>Effort Level</strong>: 2 - Moderate</p>
+<p>The fix is conceptually a one-line filter, but it changes behavior across several interlocking parts of <code>handle</code> (context matching, job-name recognition, synthetic job, abort) and needs a regression test that compiles branchers and asserts a created job name the current fakes do not record.</p>
+<ul>
+<li><strong>Solution certainty</strong>: clear — filter by <code>config.Presubmit.CouldRun(pr.Base.Ref)</code> once after fetching; the reporter's suggestion matches the code.
+</li>
+<li><strong>Blast radius</strong>: localized — <code>pkg/plugins/override</code> only; no config/deployment migration. Behavior change is limited to per-branch context collisions and is a correctness fix.
+</li>
+<li><strong>Expertise</strong>: familiarity with Prow job <code>Brancher</code>/<code>CouldRun</code> semantics and the <code>/override</code> control flow; choosing where to filter so all consumers are covered.
+</li>
+<li><strong>Scope estimate</strong>: Small — one file (<code>override.go</code>, a few lines) plus test support in <code>override_test.go</code> (record created job names, prepare presubmits via <code>config.SetPresubmitRegexes</code>, add regression cases).
+</li></ul>
+<p><strong>Recommended labels</strong>: <code>kind/bug</code> (incorrect synthetic job/abort target), <code>area/plugins</code> (override plugin), <code>help wanted</code> (good candidate for an external contributor; the reporter/commenter already proposed the right approach). Priority is the maintainer's call.</p>
+<p><strong>Guidance for contributors</strong>: Read <code>handle</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L441-L690">pkg/plugins/override/override.go:441-690</a></code>) end to end before changing anything; the key insight is that filtering the fetched <code>presubmits</code> once fixes the context mapping, the synthetic ProwJob name, and <code>abortActiveJob</code> together. In tests, build presubmits with <code>Branches</code> and call <code>config.SetPresubmitRegexes</code> so <code>CouldRun</code> has compiled regexes, and extend <code>fakeClient.Create</code> to capture <code>pj.Spec.Job</code>. Keep the status-only override path intact when no presubmit matches the base branch.</p>
+<h2>Findings</h2>
+<ul>
+<li>[cause] <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L165-L183">pkg/plugins/override/override.go:165-183</a>,542-557,646-670</code> — presubmits are fetched without branch scoping; <code>presubmitForContext</code> and the context→job-name mapping pick the first context match, so per-branch jobs sharing a context synthesize/abort the wrong job name.
+</li>
+<li>[related-code] <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/jobs.go#L611-L613">pkg/config/jobs.go:611-613</a></code> — <code>Presubmit.CouldRun(baseRef)</code> → <code>Brancher.ShouldRun</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/jobs.go#L502-L515">jobs.go:502-515</a></code>); the intended filter.
+</li>
+<li>[related-code] <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/config.go#L3377">pkg/config/config.go:3377</a></code> — <code>SetPresubmitRegexes</code> compiles <code>Brancher</code> regexes; required for <code>CouldRun</code> on hand-built test presubmits.
+</li>
+<li>[related-code] <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/plugins/override/override.go#L646-L680">pkg/plugins/override/override.go:646-680</a></code> — <code>pre == nil</code> already preserves status-only override, answering the commenter's question.
+</li>
+<li>[related-issue] #824 — Deck PR status page shows stale contexts for renamed/removed presubmits. Different symptom/component; not a duplicate.
+</li>
+<li>[related-issue] #768 — closed; added <code>/override-sticky</code>. Related area, not a duplicate.
+</li>
+<li>[related-issue] #18 — closed question about default + in-repo config jobs. Not a duplicate.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Timeline cross-references for #1091: none (no PR/issue references it).
+</li>
+<li>Searched issues/PRs for "override presubmit context branch", "override prowjob job name": only #1091 itself plus unrelated #824/#768/#18.
+</li>
+<li>No open PR implementing this fix (comment from <code>hmhngx</code> proposes to work on it).
+</li>
+<li><code>handleOverrideCancel</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/override.go#L716">override.go:716</a>+</code>) does not read presubmits and cancels by context/check-run, so it is unaffected by this bug.
+</li>
+<li><code>GetPresubmits</code>'s <code>baseBranch</code> argument feeds in-repo config retargeting (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4b241491bf8b10c5d489e34811e1dd77e1b23d1/pkg/config/inrepoconfig.go#L151-L153">pkg/config/inrepoconfig.go:151-153</a></code>), not job selection — passing <code>pr.Base.Ref</code> there would not fix the bug.
+</li>
+<li>Baseline <code>go test ./pkg/plugins/override/</code> passes.
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Labels are applied by the maintainer (<code>kind/bug</code>, <code>area/plugins</code>, <code>triage/accepted</code>). <code>help wanted</code> remains optional if the maintainer wants to solicit an external contributor (<code>hmhngx</code> has offered).
+</li>
+<li>Implementation pending: filter the fetched <code>presubmits</code> by <code>CouldRun(pr.Base.Ref)</code> once, then add regression tests (shared context across branches → correct synthetic job name/abort; non-matching job name → unknown). Preserve the status-only override (maintainer confirmed); the <code>pre == nil</code> path already does so.
+</li>
+<li>Verify with <code>go test ./pkg/plugins/override/</code>.
+</li>
+<li>Track <code>hmhngx</code>'s offer and assign the issue if they proceed.
+</li></ul>
+<h2>Advice</h2>
+<p>_No change since triage (<code>triaged_at</code> 2026-11-30T19:05:54Z): the issue is still OPEN with no labels, assignees, or milestone; no new comments; no linked or cross-referenced PRs._</p>
+<p>Ordered actions:</p>
+<ol>
+<li><strong>Label the issue.</strong> It currently carries no labels despite verdict <code>accepted</code>. <code>kind/bug</code>, <code>area/plugins</code>, and <code>help wanted</code> are well supported; <code>priority/important-soon</code> is optional, given overrides silently mis-target release-branch jobs.
+</li>
+<li><strong>Answer <code>hmhngx</code>.</strong> They volunteered and asked whether to preserve the status-only override when no presubmit matches the branch — confirm the <code>CouldRun(pr.Base.Ref)</code> approach and that the existing <code>pre == nil</code> path already preserves it.
+</li>
+<li><strong>Optionally assign <code>hmhngx</code></strong> if they are assignable, to signal ownership. (May fail if they are not a collaborator.)
+</li>
+<li><strong>No PR is in flight.</strong> Nothing to review or link; leave milestone/project assignment to the maintainer.
+<pre><code># 1a. Core labels
+gh issue edit 1091 --repo kubernetes-sigs/prow --add-label &quot;kind/bug,area/plugins,help wanted&quot;
+
+# 1b. Optional priority
+gh issue edit 1091 --repo kubernetes-sigs/prow --add-label &quot;priority/important-soon&quot;
+
+# 2. Reply to hmhngx
+gh issue comment 1091 --repo kubernetes-sigs/prow --body-file - &lt;&lt;&#x27;EOF&#x27;
+&gt; *This was generated by AI during triage.*
+
+Thanks for offering to take this, @hmhngx — your proposed approach is right: filter the presubmits by `CouldRun(pr.Base.Ref)` before matching on context.
+
+On your question: yes, keep the status-only override when no presubmit matches the target branch. The code already does this — after filtering, `presubmitForContext` returns nil, so the `pre == nil` path (`pkg/plugins/override/override.go:646`) skips synthetic-job creation but still sets the status to success. So the fix is additive.
+
+Two implementation notes:
+- Filter the fetched slice once right after `override.go:535`; that covers the context-to-job-name mapping (`override.go:542-557`), the synthetic ProwJob (`override.go:646-670`), and `abortActiveJob` together.
+- In tests, run hand-built presubmits with `branches`/`skip_branches` through `config.SetPresubmitRegexes` so `CouldRun` has compiled regexes, and extend the fake to record `Spec.Job` so the synthesized name can be asserted.
+EOF
+
+# 3. Optional: assign hmhngx
+gh issue edit 1091 --repo kubernetes-sigs/prow --add-assignee hmhngx</code></pre>
+</li></ol>
+<h2>Open questions</h2>
+<ul>
+<li>Does the maintainer want <code>priority/*</code> applied (e.g. <code>priority/important-soon</code>), given overrides silently mis-target jobs on release branches?
+</li>
+<li>Should the docs for <code>/override</code> mention that job-name matching is now base-branch scoped? (Minor; likely no doc change needed.)
+</li></ul>
+<h2>Briefing summary</h2>
+<p>Walked the maintainer through issue #1091 in seven slides: the <code>/override</code> synthetic ProwJob is built from the first presubmit whose <code>context</code> matches, ignoring the PR base branch, so per-branch jobs sharing a context get the wrong <code>Spec.Job</code> name; the status still goes green, which masks the problem from name-keyed consumers like OpenShift CI, and <code>abortActiveJob</code> targets the wrong job. Research confirmed the fix is to filter the fetched presubmits once by <code>CouldRun(pr.Base.Ref)</code>; status-only override is preserved via the existing <code>pre == nil</code> path. Effort was assessed as Level 2 (Moderate), localized to <code>pkg/plugins/override</code>, with regression tests needing <code>config.SetPresubmitRegexes</code> and a fake that records <code>Spec.Job</code>.</p>
+<p>Briefed maintainer on: 2026-11-30T19:06Z (interactive, one slide per message)</p>
+<p>Key questions asked:</p>
+<ul>
+<li>Checkpoint navigation only (Next/Back/Skip); no substantive objections or follow-up questions raised.
+</li></ul>
+<p>Maintainer decision: No explicit decision recorded — maintainer advanced through every slide without objection. Triage recommends keeping open, labeling <code>kind/bug</code>/<code>area/plugins</code>/<code>help wanted</code>, and proceeding with the <code>CouldRun(pr.Base.Ref)</code> filter.</p>
+</main></body></html>

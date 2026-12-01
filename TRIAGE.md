@@ -9,8 +9,8 @@ component: "Tide — pkg/tide/"
 verdict: LEGITIMATE
 effort: "Level 2 — Moderate"
 state: open
-labels: area/tide, kind/feature, lifecycle/rotten
-triaged_at: 2026-10-10T15:20:21Z
+labels: area/tide, kind/feature
+triaged_at: 2026-11-30T19:17:58Z
 refresh_log:
   - previous: "2026-06-09"
     summary: "k8s-triage-robot applied lifecycle/stale; help-wanted removed. No substantive new information."
@@ -18,9 +18,11 @@ refresh_log:
     summary: "k8s-triage-robot applied lifecycle/rotten (30 days after stale, no response). Still open, no substantive new information."
   - previous: "2026-07-26T23:18:05Z"
     summary: "Issue remains open with unchanged labels and no comments. Open PR #744 proposes the previously recommended superseded-batch abort; a separate OpenShift release cross-reference is unrelated."
+  - previous: "2026-10-10T15:20:21Z"
+    summary: "lifecycle/rotten removed after /remove-lifecycle rotten; new cross-reference to complementary non-Tide presubmit issue #1078 (WIP draft #1080); maintainer thread confirmed batch abort is wanted and leaned default-on. PR #744 unchanged."
 advice:
-  advised_at: 2026-10-10T15:21:21Z
-  based_on_triaged_at: 2026-10-10T15:20:21Z
+  advised_at: 2026-11-30T19:17:58Z
+  based_on_triaged_at: 2026-11-30T19:17:58Z
 ---
 
 # Triage: Issue #650
@@ -50,6 +52,12 @@ advice:
 - Issue remains open with the same labels (`area/tide`, `kind/feature`, `lifecycle/rotten`); no new issue comments were posted.
 - Open [kubernetes-sigs/prow#744](https://github.com/kubernetes-sigs/prow/pull/744), authored by @carterpewpew and updated 2026-09-18, says `Fixes #650`. It lists Tide-created batch ProwJobs for the same org/repo/branch regardless of base SHA and aborts stale ones before selecting a new batch, matching the recommended Approach 3. It adds an opt-out config and coverage for aborting old while retaining current-base jobs.
 - A 2026-09-22 cross-reference by `coderabbitai[bot]` points to merged [openshift/release#85675](https://github.com/openshift/release/pull/85675), which only changes OpenShift `oc-mirror` Tide configuration and is unrelated to this issue.
+
+**Since previous triage (2026-10-10T15:20:21Z):**
+- `/remove-lifecycle rotten` by @petr-muller at 2026-10-10T15:21:57Z; the bot removed `lifecycle/rotten` seconds later. Current labels are `area/tide`, `kind/feature` (no lifecycle label).
+- @oshoval cross-referenced open [kubernetes-sigs/prow#1078](https://github.com/kubernetes-sigs/prow/issues/1078) ("Stale queued presubmits run after the base advances") on 2026-11-18T19:31:52Z. That issue covers a different, complementary mechanism: a Plank-level opt-in that refreshes a queued presubmit's base before it starts, prototyped in WIP draft [#1080](https://github.com/kubernetes-sigs/prow/pull/1080) (`pkg/plank/reconciler.go`). It does not abort Tide batch ProwJobs.
+- On 2026-11-23 @jmguzik asked whether to proceed given #1078's active work; @oshoval replied the issues are complementary, @jmguzik said the reference was in the wrong place, and @oshoval asked whether #1080 affects Tide jobs too. On 2026-11-30T14:28:18Z @petr-muller answered that aborting a batch job whose result is useless is "definitely" wanted, and that he leans toward making it the default ("I'd say yes but there may be some nuances I'm missing").
+- [kubernetes-sigs/prow#744](https://github.com/kubernetes-sigs/prow/pull/744) is unchanged: still open, last updated 2026-09-18T06:30:36Z, a single commit, and no reviews.
 
 When the base branch SHA advances (merge, manual or via Tide), Tide starts a new batch without aborting ProwJobs from the previous batch. The old ProwJobs continue running to completion even though their results are no longer relevant, wasting CI resources. The reporter provided a real-world example from Azure/ARO-HCP where a manual merge caused a third parallel batch to start.
 
@@ -179,25 +187,31 @@ Prow already has a well-established pattern for aborting superseded jobs: `pjuti
 - ref: kubernetes-sigs/prow#744
 - relevance: The open PR adds a base-SHA-independent query for Tide batch ProwJobs on the same branch and aborts stale jobs before triggering a replacement batch, matching the previously recommended approach; review/track it for correctness and merge progress.
 
+### [related-issue] Non-Tide queued-presubmit analogue is tracked separately
+- ref: kubernetes-sigs/prow#1078
+- relevance: The open issue and its WIP draft PR #1080 solve stale *queued presubmits* by refreshing their base in Plank; @oshoval describes it as complementary to this issue's Tide batch abort, and the 2026-11-30 maintainer thread confirmed both are wanted. It does not address Tide batch lifecycle, so it is not a duplicate or an alternative fix.
+
 ## Next steps
 
-- Review and track [kubernetes-sigs/prow#744](https://github.com/kubernetes-sigs/prow/pull/744), which directly addresses the diagnosed cause and includes tests for old versus current-base batches.
+- Review and track [kubernetes-sigs/prow#744](https://github.com/kubernetes-sigs/prow/pull/744), which directly addresses the diagnosed cause. It has had no review activity since 2026-09-18T06:30:36Z; nudge the author or request review.
+- The config default is aligned with the maintainer's stated preference: PR #744 reads `abort_superseded_batch_jobs` as default `true` (opt-out), matching @petr-muller's 2026-11-30 "I'd say yes" on default-on.
+- Keep [#1078](https://github.com/kubernetes-sigs/prow/issues/1078)/[#1080](https://github.com/kubernetes-sigs/prow/pull/1080) on their own track: they change Plank presubmit refresh, not Tide batch selection, so no duplicate work is needed here.
 
 ## Advice
 
-### Mark the issue active while the fix is in flight
+### Label state is settled
 
-The issue still has `lifecycle/rotten`, which denotes inactivity and risks auto-close, while linked PR #744 remains open with a fix for this issue. Replace it with the repository's existing `lifecycle/active` label.
-
-```sh
-gh issue edit 650 --repo kubernetes-sigs/prow --remove-label lifecycle/rotten --add-label lifecycle/active
-```
+`lifecycle/rotten` was removed on 2026-10-10T15:21:57Z via `/remove-lifecycle rotten`; the issue now carries only `area/tide` and `kind/feature`. No further label change is needed while PR #744 is in flight.
 
 ### Review and track PR #744
 
-PR #744 remains open and its change follows the previously recommended approach. Its mergeability is currently unknown, so review its diff and follow its checks before deciding whether more work is needed.
+PR #744 remains open and unchanged since 2026-09-18T06:30:36Z, with no reviews. Its change follows the previously recommended approach, including a default-on `abort_superseded_batch_jobs` config. Nudge the author or request review, then follow its checks.
 
 ```sh
 gh pr view 744 --repo kubernetes-sigs/prow
 gh pr diff 744 --repo kubernetes-sigs/prow
 ```
+
+### Leave #1078/#1080 to their own track
+
+They implement a Plank-side queued-presubmit base refresh, not Tide batch aborting. @petr-muller's 2026-11-30 comment already clarified the relationship in the thread, so no further action is needed here.

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1079</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>git/v2: censor remote URL credentials in fetch logs</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1079">kubernetes-sigs/prow#1079</a> · base <code>main</code> · head_sha <code>d4cd726c08b7</code> · reviewed_at <code>2026-12-01T22:40:45Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1079
+title: &quot;git/v2: censor remote URL credentials in fetch logs&quot;
+head_sha: d4cd726c08b7bff26c53c4cb5bff791a0f8dccef
+base: main
+reviewed_at: 2026-12-01T22:40:45Z
+verdict: approve
+gate:
+  decision: merge
+  gated_at: 2026-12-02T13:46:06Z
+  gated_head_sha: d4cd726c08b7bff26c53c4cb5bff791a0f8dccef
+  reviewed_head_sha: d4cd726c08b7bff26c53c4cb5bff791a0f8dccef</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Decision: merge.</strong> The head is unchanged since the review (<code>d4cd726c0</code>), the local <code>REVIEW.md</code> has no blocking or should-fix findings, and the only human review (<code>@Prucek</code>, APPROVED at <code>d4cd726c0</code>) came with no inline comments and no concerns in its body. The remaining findings are test-hardening nits that do not affect the shipped code, so there is nothing to resolve before merging.</p>
+<p><strong>Gating items:</strong> none. The two unaddressed nits (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/pkg/git/v2/interactor_test.go#L2121-L2135">pkg/git/v2/interactor_test.go:2121-2135</a></code>, <code>:2142-2146</code>) make the regression test less future-proof, not the fix less correct.</p>
+<p><strong>Merge risk:</strong> none notable. The diff only changes how the remote is rendered in <code>pkg/git/v2/interactor.go</code>'s log lines and in <code>FetchFromRemote</code>'s error text; no exported API, configuration, or git-command behavior changes, and the uncensored remote is still what is passed to <code>git fetch</code>. Nothing in the tree consumes or string-matches the old message text. Blast radius is limited to the text of <code>Fetching ...</code> log lines — the redacted form keeps the user and host, so log-shape-based parsing still works. Worth a release note: with #696 this closes the installation-token leak in <code>hook</code>/<code>tide</code> fetch logs, while the underlying formatter-ordering issue remains open.</p>
+<h2>Verdict</h2>
+<p>Approve. Every place these three fetch paths put the resolved remote into a log line or an error now goes through <code>censorURLCredentials</code>, matching what <code>publisher.go</code> already does for pushes, and the new test demonstrates the leak on the parent commit. The remaining comments are test-hardening nits; leaving the logrus formatter ordering out of scope is the right call for a backportable change.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Wraps the resolved remote in <code>censorURLCredentials</code> at the three <code>git/v2</code> fetch log sites (<code>Fetch</code>, <code>FetchRef</code>, <code>FetchFromRemote</code>).
+</li>
+<li>Redacts the remote in <code>FetchFromRemote</code>'s returned error, which interpolated it directly.
+</li>
+<li>Adds a table-driven regression test covering all three methods and asserting that neither the returned error nor the emitted log message contains the token.
+</li>
+<li>Reuses the existing <code>url.Redacted()</code>-based helper shared with <code>publisher.go</code>; the git command itself still gets the original, uncensored remote.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>Test would still pass if redaction leaked into the git command</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/pkg/git/v2/interactor_test.go#L2121-L2135">pkg/git/v2/interactor_test.go:2121-2135</a></code>
+</li>
+<li>concern: <code>fakeExecutor</code> returns an error for any unconfigured key, so if a future refactor censored the remote passed to <code>Run</code> as well, the fetch would still "fail as expected" and the token checks would pass. The test therefore protects the log output but not the property that fetching keeps working with the real remote. Asserting the recorded args contain the unredacted remote would close that gap.
+</li>
+<li>excerpt:<pre><code>executor: &amp;fakeExecutor{
+    records:   [][]string{},
+    responses: map[string]execResponse{
+        &quot;fetch &quot; + remote:                  {err: errors.New(&quot;oops&quot;)},
+        &quot;fetch &quot; + remote + &quot; pull/1/head&quot;: {err: errors.New(&quot;oops&quot;)},
+        &quot;fetch &quot; + remote + &quot; &quot; + branch:   {err: errors.New(&quot;oops&quot;)},
+    },
+},
+...
+err := testCase.fetch(&amp;i)
+if err == nil {
+    t.Fatal(&quot;expected an error but got none&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Only <code>entry.Message</code> is scanned for the token</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/pkg/git/v2/interactor_test.go#L2142-L2146">pkg/git/v2/interactor_test.go:2142-2146</a></code>
+</li>
+<li>concern: The current calls use <code>Infof</code>, so the message is the only carrier. If someone later switches to <code>WithField(&quot;remote&quot;, remote)</code>, the token would move to <code>entry.Data</code> and this test would keep passing. Scanning <code>entry.String()</code> (or the data map too) makes the regression test robust to that change.
+</li>
+<li>excerpt:<pre><code>for _, entry := range hook.AllEntries() {
+    if strings.Contains(entry.Message, token) {
+        t.Errorf(&quot;log message contains the token: %q&quot;, entry.Message)
+    }
+}</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>All remote-bearing log sites in <code>pkg/git/v2</code>: <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/interactor.go#L514">interactor.go:514</a></code>, <code>:527</code>, <code>:541</code> are now censored; <code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/publisher.go#L83">publisher.go:83</a></code>/<code>:108</code> already were; <code>executor.go</code> censors command args before logging them.
+</li>
+<li><code>Fetch</code>/<code>FetchRef</code> error paths wrap only the git output, not the remote. Git anonymizes userinfo in transport errors (verified: <code>git ls-remote https://x-access-token:&lt;token&gt;@nonexistent.invalid/org/repo</code> prints <code>unable to access &#x27;https://nonexistent.invalid/org/repo/&#x27;</code>), and the censoring executor applies the registered-secret censor to output anyway.
+</li>
+<li><code>RemoteUpdate</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/interactor.go#L486-L505">interactor.go:486-505</a></code>) and <code>MirrorClone</code> do not log the URL; <code>CloneWithRepoOpts</code>'s <code>from</code> is always the local cache dir (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d4cd726c08b7bff26c53c4cb5bff791a0f8dccef/client_factory.go#L492">client_factory.go:492</a></code>), so no additional site needed changing.
+</li>
+<li>The redacted form keeps the <code>x-access-token</code> username and the host, strips the token, and passes SSH/local-path remotes through unchanged — same shape as the publisher logs.
+</li>
+<li><code>go test ./pkg/git/v2/</code>, <code>go vet ./pkg/git/v2/</code> and <code>gofmt</code> are clean; reverting <code>interactor.go</code> to the parent commit makes the new test fail with the token in both the log message and the <code>FetchFromRemote</code> error.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Do you want a tracking issue for the formatter-ordering root cause (<code>logrusutil.ComponentInit()</code> replacing the secret-censoring formatter), so the other log lines that can carry installation tokens get audited rather than fixed one component at a time?
+</li>
+<li>Would you add the recorded-args assertion so the test also protects the "redaction never reaches the git command" property?
+</li></ul>
+</main></body></html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1103</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>checkconfig: detect unknown fields in supplemental plugin configs</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1103">kubernetes-sigs/prow#1103</a> · base <code>main</code> · head_sha <code>c0e715dc3147</code> · reviewed_at <code>2026-12-01T13:25:35Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1103
+title: &quot;checkconfig: detect unknown fields in supplemental plugin configs&quot;
+head_sha: c0e715dc31472820ca6d76a9cd5659a68e136d8e
+base: main
+reviewed_at: 2026-12-01T13:25:35Z
+verdict: approve
+refresh_log:
+  - at: 2026-12-01T13:25:35Z
+    old_sha: ed2edbe0fd4e3dbf2e9f45995f485cacd56840f3
+    new_sha: c0e715dc31472820ca6d76a9cd5659a68e136d8e
+    summary: &quot;Squash-merged; +6 lines in main_test.go add the ..-prefixed configmap-symlink cases, resolving the shared-walker coverage nit.&quot;</code></pre></details>
+<h2>Verdict</h2>
+<p>Approve. This closes a real gap: a shard with a typo'd or stale field was silently accepted, because the loader's non-strict YAML unmarshal drops the unknown key before <code>mergeFrom</code> ever sees it, so nothing downstream could notice. The fix reuses the loader's shard discovery instead of re-implementing it, the <code>Load</code> refactor preserves error-collection semantics, and the test covers the interesting filtering cases. Remaining points are nits and one design question, not blockers.</p>
+<p>The PR has since been squash-merged (<code>c0e715dc3</code>, merge commit <code>14b3a13de</code>); the only delta after this review is the test case recorded under <strong>Resolved</strong>.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Before this, <code>unknown-fields</code> / <code>unknown-fields-all</code> validated only the main <code>plugins.yaml</code> bytes in checkconfig; supplemental shards were never checked for unknown fields.
+</li>
+<li>Extracts the loader's shard walking (<code>filepath.Walk</code>, the configmap <code>..</code>-prefix skip, suffix filter, per-file error collection) into exported <code>plugins.WalkSupplementalConfigFiles</code>, and makes <code>ConfigAgent.Load</code> use it, so discovery lives in one place.
+</li>
+<li>checkconfig now walks the same configured dirs + suffix and runs <code>validateUnknownFields(&amp;plugins.Configuration{}, ...)</code> per shard, reporting the shard path in the message.
+</li>
+<li>New table test covers both warnings x two suffixes: valid shard, unknown field in a shard, wrong-suffix and out-of-dir files being ignored, and <code>--exclude-warning</code> suppressing the result.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>PR was squash-merged as <code>c0e715dc3</code> (merge commit <code>14b3a13de</code>) into <code>main</code> at 2026-12-01T12:27:02Z.
+</li>
+<li>The final squashed test adds <code>org/..ignored&lt;sfx&gt;</code> and <code>org/..data/ignored&lt;sfx&gt;</code> cases to <code>TestValidateUnknownFieldsSupplementalPlugins</code> (+6 lines), pinning the walker's configmap <code>..</code>-skip.
+</li>
+<li>Activity: <code>droslean</code> <code>/lgtm</code> at 11:35Z, <code>petr-muller</code> <code>/test pull-prow-integration</code> at 12:02Z, merged at 12:27Z.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>Exported walker's doc omits the empty-suffix no-op</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/plugins/plugins.go#L344-L346">pkg/plugins/plugins.go:344-346</a></code>
+</li>
+<li>concern: The <code>suffix == &quot;&quot;</code> early return is the one non-obvious behavior of this new public function (it is what keeps <code>Load</code>'s old <code>break</code> semantics), and a caller passing <code>&quot;&quot;</code> silently validates nothing. Worth a sentence, together with a note that it inherits the <code>..</code>-prefixed configmap-entry skip.
+</li>
+<li>excerpt:<pre><code>// WalkSupplementalConfigFiles visits the files selected for supplemental plugin
+// configuration. It collects visit errors while continuing to other files.
+func WalkSupplementalConfigFiles(dirs []string, suffix string, visit func(string) error) utilerrors.Aggregate {
+    if suffix == &quot;&quot; {
+        return nil
+    }</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Returning <code>utilerrors.Aggregate</code> embeds the caller's aggregation strategy in the API</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/plugins/plugins.go#L346">pkg/plugins/plugins.go:346</a></code>
+</li>
+<li>concern: A plain <code>error</code> would be enough: <code>aggregate.visit</code>/<code>Errors()</code> already flatten nested aggregates, so <code>Load</code>'s <code>return err</code> works unchanged and checkconfig could append the value directly (the <code>.Errors()</code> spread at <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/cmd/checkconfig/main.go#L401">cmd/checkconfig/main.go:401</a></code> is redundant even today). Returning the interface type mainly signals "you may need to flatten me", which is an unnecessary detail for a public helper.
+</li>
+<li>excerpt:<pre><code>func WalkSupplementalConfigFiles(dirs []string, suffix string, visit func(string) error) utilerrors.Aggregate {</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<h3><span class="tag c-gray">nit</span>New test doesn't pin the configmap <code>..</code>-skip that moved into the shared walker</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/cmd/checkconfig/main_test.go#L817-L877">cmd/checkconfig/main_test.go:817-877</a></code>
+</li>
+<li>resolution: addressed in <code>c0e715dc3</code>. <code>TestValidateUnknownFieldsSupplementalPlugins</code> now also writes an unknown field to <code>org/..ignored&lt;sfx&gt;</code> and <code>org/..data/ignored&lt;sfx&gt;</code> and asserts validation still passes, covering the half-written-configmap guard that the shared walker inherited from <code>Load</code>.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>Load</code> refactor is behavior-preserving: empty suffix still disables shard loading (was <code>break</code>), per-file read/unmarshal/merge errors are still collected and still abort before <code>np.Validate()</code>/<code>Set()</code>, and walk errors still surface as <code>failed to walk &lt;dir&gt;</code>.
+</li>
+<li>Strict validation and the loader use the same decoder (<code>sigs.k8s.io/yaml</code> + <code>DisallowUnknownFields</code>) and the same <code>plugins.Configuration</code> type, so a shard the loader accepts is checked against identical field names.
+</li>
+<li>The <code>pcfg != nil</code> gate is right, and <code>PluginAgent()</code> does pass <code>SupplementalPluginsConfigDirs</code> + suffix (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/flagutil/plugins/plugins.go#L48">pkg/flagutil/plugins/plugins.go:48</a></code>), so checkconfig now validates the same shards hook/deck actually merge.
+</li>
+<li>No duplicate warnings when both warnings are enabled: the shard block is gated once on <code>unknownEnabled || unknownAllEnabled</code>.
+</li>
+<li><code>go test ./cmd/checkconfig ./pkg/plugins</code> and <code>go vet ./cmd/checkconfig ./pkg/plugins</code> both pass.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li><code>unknown-fields</code> now covers supplemental plugin shards, while supplemental prow shards stay <code>unknown-fields-all</code>-only (#1085). If that asymmetry is intentional (the plugin loader has no strict-load entry point to hang this off), a one-line comment near the new block would save the next reader the detour; if not, gating on <code>unknownFieldsAllWarning</code> would match the prow side.
+</li></ul>
+<h2>Followups</h2>
+<p>Post-merge followups from <code>/review:followup</code> for PR #1103 (merged as <code>14b3a13de</code>, squash <code>c0e715dc3</code>). Accepted: 3 (2 deliver, 1 probe). Skipped: 2 (the <code>WalkSupplementalConfigFiles</code> doc/return-type nits; documenting the <code>unknown-fields</code> vs <code>unknown-fields-all</code> asymmetry).</p>
+<h3>1. tech-debt: unify duplicated supplemental-shard discovery (Mode: deliver)</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/plugins/plugins.go#L344-L382">pkg/plugins/plugins.go:344-382</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/config/config.go#L1801-L1811">pkg/config/config.go:1801-1811</a></code> and <code>:1881-1896</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/cmd/checkconfig/main.go#L1378-L1400">cmd/checkconfig/main.go:1378-1400</a></code>
+</li>
+<li>necessity: should — the configmap <code>..</code>-skip guard is duplicated and silent drift means double-loading or half-written reads.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1103 &quot;checkconfig: detect unknown fields in supplemental plugin configs&quot; (squash c0e715dc3, merge commit 14b3a13de), consolidate the supplemental-config shard discovery that PR #1103 only partly unified.
+
+Background: PR #1103 extracted plugins.WalkSupplementalConfigFiles (pkg/plugins/plugins.go:344-382), but the same configmap &quot;..&quot;-prefix skip + suffix filter is still duplicated in:
+- pkg/config/config.go:1881-1896 (supplemental prow config dirs, filepath.Walk)
+- cmd/checkconfig/main.go:1378-1400 (hierarchy validator, fs.WalkDir; note the discarded fs.ReadFile(filesystem, path) at :1396)
+- pkg/config/config.go:1801-1811 has the same &quot;..&quot; skip with a different file filter (.yaml/.yml + prowignore) - evaluate whether it fits the helper; excluding it is fine.
+
+Task: extract one helper implementing walk + skip of &quot;..&quot;-prefixed entries (SkipDir for dirs, ignore files) + suffix match + per-file error collection, and adopt it at the sites above. Dependency direction matters: pkg/plugins imports pkg/config, so the helper must live in pkg/config or a neutral package, with pkg/plugins delegating - do not move it into pkg/plugins. Keep an fs.FS-compatible flavor: the hierarchy validator&#x27;s tests drive it with fstest.MapFS (see TestValidateAdditionalConfigIsInOrgRepoDirectoryStructure in cmd/checkconfig/main_test.go). Remove the dead fs.ReadFile call at cmd/checkconfig/main.go:1396 while there.
+
+Acceptance criteria:
+- A single implementation of the &quot;..&quot;-skip + suffix discovery is used by pkg/config, cmd/checkconfig and pkg/plugins.
+- Behavior is unchanged: &quot;..data&quot; dirs/files skipped, suffix filtering intact, errors aggregated per directory, and ConfigAgent.Load still returns before np.Validate()/Set() when a shard errors.
+- go test ./pkg/config ./pkg/plugins ./pkg/flagutil/plugins ./cmd/checkconfig passes; go vet on the touched packages is clean.
+
+Scope guard: no change to which files are loaded, no new flags, no altered &quot;..&quot; semantics or error wording beyond what moves; do not touch unrelated warnings or other packages.</code></pre>
+</li></ul>
+<h3>2. tech-debt: make strict unmarshalling a plugin-loader capability (Mode: deliver)</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/plugins/plugins.go#L293-L341">pkg/plugins/plugins.go:293-341</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/flagutil/plugins/plugins.go#L45-L51">pkg/flagutil/plugins/plugins.go:45-51</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/cmd/checkconfig/main.go#L382-L403">cmd/checkconfig/main.go:382-403</a></code>
+</li>
+<li>necessity: could — design cleanup; checkconfig currently parses the main plugin config and every shard twice, and the exported walker exists only for that.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1103 &quot;checkconfig: detect unknown fields in supplemental plugin configs&quot; (squash c0e715dc3, merge commit 14b3a13de), add strict unmarshalling to the plugin config loader, mirroring pkg/config&#x27;s LoadStrict.
+
+Background: checkconfig validates unknown fields by re-reading the main plugin file and re-walking shards (cmd/checkconfig/main.go:382-403), while o.pluginsConfig.PluginAgent() already loaded the same files permissively (pkg/flagutil/plugins/plugins.go:45-51). pkg/config solved the identical problem with LoadStrict threading yaml.DisallowUnknownFields through loadWithYamlOpts (pkg/config/config.go:1686-1725).
+
+Task:
+- Add a strict entry point to pkg/plugins ConfigAgent (e.g. LoadStrict, or a yaml-opts parameter on Load in pkg/plugins/plugins.go:293-341) that applies DisallowUnknownFields to both the main plugin file and every supplemental shard, and that never calls pa.Set() on error.
+- Let PluginOptions.PluginAgent request it (pkg/flagutil/plugins/plugins.go) without changing default behavior for components: normal loading stays permissive.
+- Switch checkconfig&#x27;s unknown-fields / unknown-fields-all branch to that strict load instead of os.ReadFile + validateUnknownFields + WalkSupplementalConfigFiles, preserving warning/exclude-warning semantics and the error messages that name the shard path.
+
+Acceptance criteria:
+- checkconfig reports unknown fields in the main plugin config and in shards, with the correct file path, for both warnings; TestValidateUnknownFieldsSupplementalPlugins and TestValidateUnknownFieldsAllSupplementalConfig in cmd/checkconfig/main_test.go pass unchanged (or with only mechanical updates).
+- Components that call Load keep permissive behavior; pkg/plugins tests pass.
+- checkconfig parses the plugin config once (no second read of main file or shards).
+- go test ./pkg/plugins ./pkg/flagutil/plugins ./cmd/checkconfig ./cmd/hook ./cmd/deck ./cmd/status-reconciler passes; go vet is clean.
+
+Scope guard: keep flag names and defaults unchanged; do not add new warnings or change which warnings run by default; if the shared-walker followup has already landed, reuse its helper instead of adding a second walker; do not change ConfigAgent&#x27;s mutex/Set semantics beyond not setting on error.</code></pre>
+</li></ul>
+<h3>3. tests: probe <code>WalkSupplementalConfigFiles</code> edge cases (Mode: probe)</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0e715dc31472820ca6d76a9cd5659a68e136d8e/pkg/plugins/plugins.go#L344-L382">pkg/plugins/plugins.go:344-382</a></code>
+</li>
+<li>necessity: could — it is now the single discovery point for every sharded plugin config, but only covered indirectly.
+</li>
+<li>prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1103 &quot;checkconfig: detect unknown fields in supplemental plugin configs&quot; (squash c0e715dc3, merge commit 14b3a13de), probe plugins.WalkSupplementalConfigFiles (pkg/plugins/plugins.go:344-382) for real bugs. This is a probe: the tests are throwaway, and the deliverable is a minimal bug fix only if a real bug is found - never the tests themselves.
+
+Write tests (in pkg/plugins/plugins_test.go as uncommitted changes, or in scratch space) covering:
+1. suffix == &quot;&quot; with dirs configured: visit is never called and the function returns nil.
+2. A nonexistent dir alongside a real dir: an error naming the bad dir is returned, and files in the good dir are still visited.
+3. Two failing shards in two different dirs: both errors are returned in one aggregate, and files after the first failing file in the same dir are still visited.
+4. A &quot;..&quot;-prefixed file and a &quot;..data&quot; directory (both with the matching suffix) are not visited, while a nested directory with matching suffix is visited.
+5. A visit error for one file does not abort the walk.
+
+Triage every failure: real implementation bug, or wrong test expectation (say which, with evidence). A real bug means, e.g., a swallowed error, a walk that stops after the first visit error, an empty suffix still walking, or &quot;..&quot;-prefixed files being visited.
+
+Acceptance criteria:
+- Every behavior above was exercised; each failure classified with evidence.
+- If a real bug is found: the minimal fix is applied, the failing case is reported, and no other code changes.
+- If no real bug is found: delete the probe tests and finish with no files changed.
+
+Scope guard: delete the probe tests before finishing; do not refactor the walker, change its signature, or fix style; do not touch pkg/config or cmd/checkconfig.</code></pre>
+</li></ul>
+</main></body></html>

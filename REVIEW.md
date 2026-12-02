@@ -111,3 +111,118 @@ out of scope is the right call for a backportable change.
   installation tokens get audited rather than fixed one component at a time?
 - Would you add the recorded-args assertion so the test also protects the "redaction never
   reaches the git command" property?
+
+## Followups
+
+Recorded 2026-12-02 after the gate decision (`merge`). The PR was still open at head
+`d4cd726c0` (no merge commit), so the prompts assume the work happens on `main` once
+#1079 lands. 3 accepted (2 deliver, 1 probe); 0 skipped.
+
+### [deliver] security: make secret censoring survive `ComponentInit()`
+- where: `pkg/logrusutil/logrusutil.go:50-67`, `pkg/config/secret/agent.go:36-58`, `pkg/pod-utils/clone/clone.go:69`
+- necessity: should
+
+```text
+In kubernetes-sigs/prow, following PR #1079 "git/v2: censor remote URL credentials in fetch
+logs" (reviewed at d4cd726c08b7bff26c53c4cb5bff791a0f8dccef; work on `main` once it lands),
+fix the logrus secret-censoring ordering bug.
+
+What and where:
+- `pkg/config/secret/agent.go`: the package `init()` installs a censoring formatter with
+  `logrus.SetFormatter(logrusutil.NewFormatterWithCensor(...))`. `agent.Start()` re-wraps the
+  formatter, but no component calls it.
+- `pkg/logrusutil/logrusutil.go`: `Init()` (used by `ComponentInit()`) calls
+  `logrus.SetFormatter(formatter)` with a plain `DefaultFieldsFormatter`, discarding the
+  censor. Every `cmd/*/main.go` calls `ComponentInit()` after `secret.init()` and after
+  `secret.Add(...)`, so registered secrets are uncensored in all component logs.
+- `pkg/pod-utils/clone/clone.go:69` re-wraps the formatter after token acquisition as a
+  workaround; treat it as evidence and simplify it if the chosen fix makes it redundant.
+
+The task:
+Make secret censoring survive formatter replacement. Prefer censoring as a logrus hook,
+since hooks are preserved across `SetFormatter`; alternatively have `logrusutil.Init` wrap
+the formatter it installs with the existing censor. Do not just re-call `SetFormatter` in
+each `main`. Ensure the chosen mechanism is race-free with `agent.ReloadingCensorer` being
+reassigned in `Start()`, and censors both the message and any string fields.
+
+Acceptance criteria:
+- `go test ./pkg/logrusutil/... ./pkg/config/secret/...` passes and includes a regression
+  test that registers a token (`secret.AddExpiringToken`, or a temp file via `secret.Add`),
+  calls `logrusutil.ComponentInit()`, logs a line containing it through the standard logger,
+  and asserts the output is censored.
+- `go test ./pkg/git/v2/` still passes.
+- No change to the default JSON log format or fields operators already rely on.
+
+Scope guard:
+- Only the logging/censoring plumbing and its tests. No new CLI flags, no changes to which
+  secrets are registered, no unrelated refactors.
+```
+
+### [probe] tests: hunt for leaks the redaction tests miss
+- where: `pkg/git/v2/executor.go:41-50`, `pkg/git/v2/interactor_test.go:2093-2149`, `pkg/git/v2/executor_test.go:30-95`
+- necessity: could
+- mode: probe
+
+```text
+In kubernetes-sigs/prow, following PR #1079 "git/v2: censor remote URL credentials in fetch
+logs" (reviewed at d4cd726c0; work on `main` once it lands), write throwaway probe tests
+around `censorURLCredentials` (`pkg/git/v2/executor.go:41-50`) and the fetch-path credential
+redaction. Do not submit the probe tests; this run exists to find real leaks.
+
+Behaviours to exercise:
+- `censorURLCredentials` on: GitHub App URL `https://x-access-token:ghs_xxx@github.com/org/repo`;
+  PAT-as-username `https://ghp_xxx@github.com/org/repo`; userinfo with port; percent-encoded
+  password; token in a query string (`?access_token=...`, `?token=...`); a credentialed URL
+  embedded in a longer command string; SSH and local-path remotes.
+- `interactor.Fetch`, `FetchRef`, `FetchFromRemote` end-to-end through a censoring executor
+  with a token-bearing remote: no log line and no returned error may contain the token,
+  including when the remote is attached with `WithField` rather than interpolated.
+- The same remote logged through `censoringExecutor.Run` and through the plain `logrus`
+  standard logger, to see whether the two censoring paths agree.
+
+Run the tests. For every failure, classify it with evidence: a real leak prow can hit (the
+helper misses a credential form reachable from a configured remote or from git output) vs. a
+test artefact (unreachable input). If a real leak exists, apply the minimal production fix
+(helper or call site) and nothing else.
+
+Acceptance criteria:
+- Every named behaviour is exercised and each failure is classified with the observed output.
+- If no real leak: no production files changed.
+- If a real leak: minimal fix applied, probe tests deleted, and the failing input reported so
+  the maintainer can decide whether to keep it as a regression test.
+
+Scope guard:
+- Delete the probe tests before finishing; the deliverable is at most a minimal fix. No
+  test-only or style changes, no other packages.
+```
+
+### [deliver] cleanup: redact `from` in the clone log
+- where: `pkg/git/v2/interactor.go:155`
+- necessity: could
+
+```text
+In kubernetes-sigs/prow, following PR #1079 "git/v2: censor remote URL credentials in fetch
+logs" (reviewed at d4cd726c0; work on `main` once it lands), add defensive credential
+redaction to the clone log.
+
+What and where:
+- `pkg/git/v2/interactor.go:155` logs the caller-supplied source:
+  `i.logger.Infof("Creating a clone of the repo at %s from %s", i.dir, from)`.
+- Every current caller passes the local cache dir (`pkg/git/v2/client_factory.go:492`), but
+  `cloner.Clone`/`CloneWithRepoOpts` (`pkg/git/v2/interactor.go:95-97`) are exported interface
+  methods whose local-path contract is only documented, not enforced.
+
+The task:
+Wrap `from` in `censorURLCredentials(from)` in that log line, and add a regression case to
+`pkg/git/v2/interactor_test.go` (extend `TestInteractor_FetchDoesNotLogCredentials` or add a
+sibling test) that calls `CloneWithRepoOpts` with a credentialed `from` and asserts the token
+is absent from the emitted log entry.
+
+Acceptance criteria:
+- `go test ./pkg/git/v2/` passes.
+- The new case fails if the `censorURLCredentials` call is removed.
+- The value passed to `git clone` is unchanged.
+
+Scope guard:
+- One log line plus tests; do not change the `Clone` API, its callers, or the git command.
+```

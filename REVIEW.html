@@ -31,13 +31,13 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>owners-label: add ignore_prs_with_merge_commits config option</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/782">kubernetes-sigs/prow#782</a> · base <code>main</code> · head_sha <code>6a29c95931c3</code> · reviewed_at <code>2026-10-27T20:25:02Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/782">kubernetes-sigs/prow#782</a> · base <code>main</code> · head_sha <code>5356fa4aa986</code> · reviewed_at <code>2026-11-30T19:16:10Z</code></div>
 <div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#782
 title: &quot;owners-label: add ignore_prs_with_merge_commits config option&quot;
-head_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
+head_sha: 5356fa4aa986754a613d3b2300c776b91594bbf5
 base: main
-reviewed_at: 2026-10-27T20:25:02Z
+reviewed_at: 2026-11-30T19:16:10Z
 verdict: approve
 gate:
   decision: merge
@@ -65,14 +65,17 @@ refresh_log:
     summary: No code changes. Prucek approved on 2026-10-01; the approval notifier reported that a pkg/plugins approver is still required.
   - from_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
     to_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
-    summary: No code changes. petr-muller reviewed on 2026-10-10 (after the gate) with two inline comments — the config field name is misleading (suggests `ignore_prs_with_merge_commits`), and the merge-commit check should move below the no-labels early return, reinforcing the existing API-ordering should-fix.</code></pre></details>
+    summary: No code changes. petr-muller reviewed on 2026-10-10 (after the gate) with two inline comments — the config field name is misleading (suggests `ignore_prs_with_merge_commits`), and the merge-commit check should move below the no-labels early return, reinforcing the existing API-ordering should-fix.
+  - from_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
+    to_sha: 5356fa4aa986754a613d3b2300c776b91594bbf5
+    summary: Rewrote the patch (+75/-44 across five files) to address both 2026-10-10 review comments — renamed the config key/field/accessor to ignore_prs_with_merge_commits and moved ListPullRequestCommits below the no-labels return, with a call-counting test. petr-muller approved on 2026-11-30 and the PR merged the same day.</code></pre></details>
 <h2>Gate</h2>
 <p><strong>Decision: merge.</strong> Re-gated on 2026-11-30 against <code>5356fa4a</code>, which replaces the reviewed head <code>6a29c9593</code> with one rewritten commit (+75/-44 across five files). Both of petr-muller's 2026-10-10 inline findings are addressed in the current head: the config field and JSON key were renamed to <code>ignore_prs_with_merge_commits</code>, and <code>ListPullRequestCommits</code> now runs only after the <code>neededLabels.Len() == 0</code> early return, with a test asserting it is not called when no labels are needed. Prucek's earlier concerns (org/repo scoping, shared <code>orgRepoListed</code> lookup, regenerated docs) remain resolved. The remaining local nits are non-gating.</p>
 <h3>Gating list</h3>
 <ul>
-<li><strong>Addressed — petr-muller, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L289-L292">pkg/plugins/config.go:289-292</a></code>:</strong> <code>IgnoreMergeCommits</code>/<code>ignore_merge_commits</code> renamed to <code>IgnorePRsWithMergeCommits</code>/<code>ignore_prs_with_merge_commits</code>, and the godoc now says the whole PR is skipped. No stale references remain in the tree.
+<li><strong>Addressed — petr-muller, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L289-L292">pkg/plugins/config.go:289-292</a></code>:</strong> <code>IgnoreMergeCommits</code>/<code>ignore_merge_commits</code> renamed to <code>IgnorePRsWithMergeCommits</code>/<code>ignore_prs_with_merge_commits</code>, and the godoc now says the whole PR is skipped. No stale references remain in the tree.
 </li>
-<li><strong>Addressed — petr-muller, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/owners-label/owners-label.go#L86-L102">pkg/plugins/owners-label/owners-label.go:86-102</a></code>:</strong> <code>ListPullRequestCommits</code> moved below the no-labels early return; <code>owners-label_test.go</code> adds a <code>commitCountingClient</code> and asserts commit listing happens only when labels are needed (labels-added, merge-commit-skipped, no-labels-needed cases).
+<li><strong>Addressed — petr-muller, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/owners-label/owners-label.go#L86-L102">pkg/plugins/owners-label/owners-label.go:86-102</a></code>:</strong> <code>ListPullRequestCommits</code> moved below the no-labels early return; <code>owners-label_test.go</code> adds a <code>commitCountingClient</code> and asserts commit listing happens only when labels are needed (labels-added, merge-commit-skipped, no-labels-needed cases).
 </li>
 <li><strong>Non-gating nits still open — <code>REVIEW.md</code>:</strong> the missing comment explaining the <code>mergecommitblocker</code> relationship and the missing <code>ListPullRequestCommits</code> error-path test. Neither affects behavior or compatibility.
 </li></ul>
@@ -85,14 +88,14 @@ refresh_log:
 <li><strong>Behavior:</strong> opt-in per org or org/repo; configured repositories skip label sync on PRs containing a merge commit. The reorder saves the paginated commit listing on no-label PRs and adds <code>GetPullRequestChanges</code> (already on the common path) before the listing for merge-commit PRs. No functional change beyond the intended skip.
 </li></ul>
 <h2>Summary</h2>
-<p>Adds opt-in <code>ignore_merge_commits</code> config to <code>Owners</code>. When enabled for a repo, <code>owners-label</code> calls <code>ListPullRequestCommits</code> and bails out if any commit has &gt;1 parent. Prevents spurious label pollution when users accidentally push merge commits. Off by default, zero impact on existing deployments.</p>
+<p>Adds opt-in <code>ignore_prs_with_merge_commits</code> config to <code>Owners</code>. When enabled for a repo, <code>owners-label</code> checks whether the PR would receive any OWNERS labels, then calls <code>ListPullRequestCommits</code> and bails out if any commit has &gt;1 parent. Prevents spurious label pollution when users accidentally push merge commits. Off by default, zero impact on existing deployments.</p>
 <p>Since previous review:</p>
 <ul>
-<li><code>IgnoreMergeCommits</code> changed from a global <code>bool</code> to a <code>[]string</code> of <code>org</code> / <code>org/repo</code> entries (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>), following the same shape as <code>SkipCollaborators</code>.
+<li><code>IgnoreMergeCommits</code> changed from a global <code>bool</code> to a <code>[]string</code> of <code>org</code> / <code>org/repo</code> entries (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>), following the same shape as <code>SkipCollaborators</code>.
 </li>
-<li>Added <code>Configuration.IgnoreMergeCommitsFor(org, repo)</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L305-L313">pkg/plugins/config.go:305-313</a></code>), byte-for-byte the same lookup pattern as <code>SkipCollaborators</code>.
+<li>Added <code>Configuration.IgnoreMergeCommitsFor(org, repo)</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L305-L313">pkg/plugins/config.go:305-313</a></code>), byte-for-byte the same lookup pattern as <code>SkipCollaborators</code>.
 </li>
-<li><code>handlePullRequest</code> now calls <code>pc.PluginConfig.IgnoreMergeCommitsFor(pre.Repo.Owner.Login, pre.Repo.Name)</code> instead of reading the bool directly (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/owners-label/owners-label.go#L69">pkg/plugins/owners-label/owners-label.go:69</a></code>).
+<li><code>handlePullRequest</code> now calls <code>pc.PluginConfig.IgnoreMergeCommitsFor(pre.Repo.Owner.Login, pre.Repo.Name)</code> instead of reading the bool directly (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/owners-label/owners-label.go#L69">pkg/plugins/owners-label/owners-label.go:69</a></code>).
 </li>
 <li>The branch was force-pushed/rebased from <code>ddde196fe</code> to <code>6a29c9593</code> on 2026-09-18. Its functional patch now changes five plugin paths (+185/-11): regenerated config documentation, a shared <code>orgRepoListed</code> helper, and table-driven coverage for all three org/repo-list accessors.
 </li>
@@ -103,35 +106,17 @@ refresh_log:
 <li>No code changes since the 2026-09-30 refresh. Prucek approved on 2026-10-01 at 12:38 UTC. The approval notifier commented at 12:38 UTC that approval from a <code>pkg/plugins</code> approver is still needed; no new inline feedback was posted. The previously recorded gate concern about API call ordering remains unchanged.
 </li>
 <li>No code changes since the 2026-10-10 gate; head remains <code>6a29c9593</code>. petr-muller reviewed on 2026-10-10 at 18:41 UTC (after the gate) with two inline comments: the config field name is misleading because whole PRs are skipped, not individual commits (<code>ignore_prs_with_merge_commits</code> proposed), and the merge-commit check should move below the no-labels early return, reinforcing the existing API-ordering should-fix.
+</li>
+<li>Code changed from <code>6a29c9593</code> to <code>5356fa4a</code> (one rewritten commit, +75/-44 across five files): <code>IgnoreMergeCommits</code>/<code>ignore_merge_commits</code> renamed to <code>IgnorePRsWithMergeCommits</code>/<code>ignore_prs_with_merge_commits</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L289-L292">pkg/plugins/config.go:289-292</a></code>, accessor at <code>:326-329</code>), and <code>ListPullRequestCommits</code> moved below the <code>neededLabels.Len() == 0</code> return (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/owners-label/owners-label.go#L86-L102">pkg/plugins/owners-label/owners-label.go:86-102</a></code>).
+</li>
+<li><code>TestHandleIgnorePRsWithMergeCommits</code> now wraps the fake client in a <code>commitCountingClient</code> and asserts commit listing happens only when labels are needed; <code>plugin-config-documented.yaml</code> was regenerated for the new key.
+</li>
+<li>carterpewpew replied to both inline threads on 2026-11-18 and requested another look; petr-muller approved on 2026-11-30 at 18:22 UTC, and the PR merged at 18:41 UTC (<code>5356fa4a</code>).
 </li></ul>
 <h2>Findings</h2>
-<h3><span class="tag c-amber">should-fix</span>Merge commit API call runs before label-need check</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/owners-label/owners-label.go#L77-L99">pkg/plugins/owners-label/owners-label.go:77-99</a></code>
-</li>
-<li>concern: <code>ListPullRequestCommits</code> executes before <code>GetPullRequestChanges</code>. When no OWNERS labels apply, the function early-exits at line 99 with comment "Return now to save API tokens". The commit-listing call is wasted in that case. Moving the label-need check before the merge commit check avoids the extra API call.
-</li>
-<li>review comment: petr-muller (2026-10-10, PR #782 inline at <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/owners-label.go#L88">owners-label.go:88</a></code>) explicitly asked to reverse the order — run <code>GetPullRequestChanges</code> on all PRs and only call <code>ListPullRequestCommits</code> when the PR actually needs at least one label, reasoning that PRs needing no labels are likely more common than PRs with an accidental merge commit.
-</li>
-<li>excerpt:<pre><code>if ignoreMergeCommits {
-    commits, err := ghc.ListPullRequestCommits(org, repo, number)
-    ...
-}
-// later:
-if neededLabels.Len() == 0 {
-    // No labels requested for the given files. Return now to save API tokens.
-    return nil
-}</code></pre>
-</li></ul>
-<h3><span class="tag c-gray">nit</span>Config field name <code>ignore_merge_commits</code> is misleading</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L289-L292">pkg/plugins/config.go:289-292</a></code>
-</li>
-<li>concern: The implementation skips the entire PR when any commit is a merge commit, but the name reads as per-commit filtering. petr-muller (2026-10-10, PR #782 inline at <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/config.go#L292">config.go:292</a></code>) suggested <code>ignore_prs_with_merge_commits</code>. The rename is cheap now and awkward after release, because the key is public configuration and the struct field is exported.
-</li></ul>
 <h3><span class="tag c-gray">nit</span>Add comment noting relationship with mergecommitblocker</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/owners-label/owners-label.go#L77">pkg/plugins/owners-label/owners-label.go:77</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/owners-label/owners-label.go#L77">pkg/plugins/owners-label/owners-label.go:77</a></code>
 </li>
 <li>concern: The feature exists specifically because of how <code>owners-label</code> and <code>mergecommitblocker</code> interact. A brief comment would save future maintainers from reconstructing this from the PR description. Also worth noting why this uses GitHub API rather than git (because <code>owners-label</code> does not clone the repo, unlike <code>mergecommitblocker</code>).
 </li></ul>
@@ -142,9 +127,25 @@ if neededLabels.Len() == 0 {
 <li>concern: Happy paths are well-covered but no test verifies that a <code>ListPullRequestCommits</code> error is propagated rather than swallowed.
 </li></ul>
 <h2>Resolved</h2>
+<h3><span class="tag c-amber">should-fix</span>Merge commit API call runs before label-need check — resolved in 5356fa4a</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/owners-label/owners-label.go#L86-L102">pkg/plugins/owners-label/owners-label.go:86-102</a></code>
+</li>
+<li>original concern: <code>ListPullRequestCommits</code> executed before the <code>neededLabels.Len() == 0</code> early return, wasting the paginated commit listing for PRs that would get no labels. petr-muller (2026-10-10, PR #782 inline at <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/owners-label.go#L88">owners-label.go:88</a></code>) explicitly requested the reorder.
+</li>
+<li>resolution: <code>ListPullRequestCommits</code> now runs after the no-labels return, with the comment "Only list commits once we know the PR would get labels". <code>TestHandleIgnorePRsWithMergeCommits</code> asserts zero commit-listing calls for the no-labels case.
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Config field name <code>ignore_merge_commits</code> is misleading — resolved in 5356fa4a</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L289-L292">pkg/plugins/config.go:289-292</a></code>
+</li>
+<li>original concern: The implementation skips the entire PR when any commit is a merge commit, but the name read as per-commit filtering. petr-muller (2026-10-10, PR #782 inline at <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/config.go#L292">config.go:292</a></code>) suggested <code>ignore_prs_with_merge_commits</code>.
+</li>
+<li>resolution: Field, JSON key, accessor, tests, and generated docs renamed to <code>IgnorePRsWithMergeCommits</code> / <code>ignore_prs_with_merge_commits</code>; the godoc now says the whole PR is skipped.
+</li></ul>
 <h3><span class="tag c-amber">should-fix</span>Generated plugin-config-documented.yaml not regenerated — resolved in 6a29c9593</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/plugin-config-documented.yaml#L503-L508">pkg/plugins/plugin-config-documented.yaml:503-508</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/plugin-config-documented.yaml#L503-L508">pkg/plugins/plugin-config-documented.yaml:503-508</a></code>
 </li>
 <li>original concern: The generated plugin configuration documentation did not include <code>ignore_merge_commits</code>, and <code>make verify-codegen</code> would fail.
 </li>
@@ -152,7 +153,7 @@ if neededLabels.Len() == 0 {
 </li></ul>
 <h3><span class="tag c-gray">nit</span>Org/repo membership-check loop duplicated three times — resolved in 6a29c9593</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L317-L340">pkg/plugins/config.go:317-340</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L317-L340">pkg/plugins/config.go:317-340</a></code>
 </li>
 <li>original concern: <code>MDYAMLEnabled</code>, <code>SkipCollaborators</code>, and <code>IgnoreMergeCommitsFor</code> each implemented the same org/full-repository membership loop.
 </li>
@@ -160,7 +161,7 @@ if neededLabels.Len() == 0 {
 </li></ul>
 <h3><span class="tag c-gray">nit</span>No direct coverage for IgnoreMergeCommitsFor — resolved in 6a29c9593</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config_test.go#L154-L222">pkg/plugins/config_test.go:154-222</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config_test.go#L154-L222">pkg/plugins/config_test.go:154-222</a></code>
 </li>
 <li>original concern: The config accessor was only indirectly exercised through the lower-level owners-label handler.
 </li>
@@ -168,7 +169,7 @@ if neededLabels.Len() == 0 {
 </li></ul>
 <h3><span class="tag c-gray">nit</span>Add comment on config field noting global scope — superseded in ddde196fe</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>
 </li>
 <li>original concern: A note like "This is a global setting; per-repo configuration is not currently supported" would set expectations for future contributors without having to trace the code.
 </li>
@@ -176,7 +177,7 @@ if neededLabels.Len() == 0 {
 </li></ul>
 <h3><span class="tag c-blue">question</span>Config granularity: global bool vs per-org/repo — resolved in ddde196fe</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/pkg/plugins/config.go#L256-L259">pkg/plugins/config.go:256-259</a></code>
 </li>
 <li>original concern: <code>MDYAMLRepos</code>, <code>SkipCollaborators</code>, and <code>Filenames</code> in the same <code>Owners</code> struct support per-org or per-repo configuration. <code>IgnoreMergeCommits</code> was a single bool for the entire prow instance. Multi-tenant deployments could not enable selectively. Flagged by three independent reviewers; reviewer Prucek also raised this as an inline PR comment on 2026-07-02.
 </li>
@@ -214,6 +215,35 @@ if neededLabels.Len() == 0 {
 </li></ul>
 <h2>Open questions</h2>
 <ul>
-<li>None. The prior question — whether reordering so the label-need check runs before merge-commit detection is acceptable — was answered by petr-muller on 2026-10-10 (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6a29c95931c3a76f016723bca5ee84eac2377bb6/owners-label.go#L88">owners-label.go:88</a></code>); it is tracked under Findings as <code>[should-fix] Merge commit API call runs before label-need check</code>.
+<li>None. The prior question — whether reordering so the label-need check runs before merge-commit detection is acceptable — was answered by petr-muller on 2026-10-10 (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5356fa4aa986754a613d3b2300c776b91594bbf5/owners-label.go#L88">owners-label.go:88</a></code>) and resolved in <code>5356fa4a</code> (see Resolved).
+</li></ul>
+<h2>Followups</h2>
+<h3><span class="tag c-gray">probe</span>tests: error-path coverage for <code>ListPullRequestCommits</code> in owners-label</h3>
+<ul>
+<li>category: tests
+</li>
+<li>necessity: could
+</li>
+<li>mode: probe
+</li>
+<li>where: <code>pkg/plugins/owners-label/owners-label_test.go</code>
+</li>
+<li>note: the one review nit that merged unfixed (see Findings) — accepted as a probe rather than a deliverable test, since the error path is two lines and the value is in hunting for ordering/label-leak bugs.
+<pre><code>Work in a checkout of the `kubernetes-sigs/prow` repository on the merged default branch. This is a throwaway probe: write tests only to exercise the `owners-label` merge-commit path, run them, triage every failure, and delete the probe tests before finishing.
+
+Context: PR #782 (&quot;owners-label: add ignore_prs_with_merge_commits config option&quot;, merged as d4b241491bf8b10c5d489e34811e1dd77e1b23d1) added the opt-in key. In `pkg/plugins/owners-label/owners-label.go`, `handle()` now (1) calls `GetPullRequestChanges`, (2) returns early when `neededLabels.Len() == 0`, (3) only then, when `ignorePRsWithMergeCommits` is true, calls `ghc.ListPullRequestCommits` and returns nil if any commit has more than one parent. `TestHandleIgnorePRsWithMergeCommits` covers the happy paths and asserts the no-labels case makes zero commit-listing calls, but nothing exercises an error from `ListPullRequestCommits`.
+
+Task: write tests that exercise these behaviours:
+- `ListPullRequestCommits` returns an error: `handle` returns a non-nil error that wraps it, and no labels are added (no `AddLabel` calls, no partial label work).
+- `ListPullRequestCommits` returns an empty commit list: labels are still added (empty list must not be mistaken for a merge).
+- The merge commit is the last entry in a multi-commit list: `handle` returns nil and adds no labels.
+- No labels are needed, `ignorePRsWithMergeCommits` is true, and the fake client would error on `ListPullRequestCommits`: `handle` returns nil and `ListPullRequestCommits` is never called. This pins the ordering invariant.
+- With `ignorePRsWithMergeCommits` false, a PR containing a merge commit still gets labels (the behaviour is opt-in).
+
+Run the focused tests (`go test ./pkg/plugins/owners-label/...`). For each failure decide whether it is a real implementation bug or a wrong expectation / test mistake, and record the evidence.
+
+Acceptance criteria: every listed behaviour is exercised; every failure is classified with evidence (input, expected, actual). If a real bug is found, apply only the minimal fix needed and nothing else. If no real bug is found, leave the tree unchanged. Delete all probe tests before finishing. Report each failing case that revealed a bug so it can be kept as a regression test if wanted.
+
+Scope guard: do not refactor `handle` or `handlePullRequest`; do not keep any probe tests; do not change `pkg/plugins/config.go`, `pkg/plugins/plugin-config-documented.yaml`, or other plugins; no style-only edits and no unrelated fixes.</code></pre>
 </li></ul>
 </main></body></html>

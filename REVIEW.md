@@ -1,9 +1,9 @@
 ---
 pr: kubernetes-sigs/prow#782
 title: "owners-label: add ignore_prs_with_merge_commits config option"
-head_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
+head_sha: 5356fa4aa986754a613d3b2300c776b91594bbf5
 base: main
-reviewed_at: 2026-10-27T20:25:02Z
+reviewed_at: 2026-11-30T19:16:10Z
 verdict: approve
 gate:
   decision: merge
@@ -32,6 +32,9 @@ refresh_log:
   - from_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
     to_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
     summary: No code changes. petr-muller reviewed on 2026-10-10 (after the gate) with two inline comments — the config field name is misleading (suggests `ignore_prs_with_merge_commits`), and the merge-commit check should move below the no-labels early return, reinforcing the existing API-ordering should-fix.
+  - from_sha: 6a29c95931c3a76f016723bca5ee84eac2377bb6
+    to_sha: 5356fa4aa986754a613d3b2300c776b91594bbf5
+    summary: Rewrote the patch (+75/-44 across five files) to address both 2026-10-10 review comments — renamed the config key/field/accessor to ignore_prs_with_merge_commits and moved ListPullRequestCommits below the no-labels return, with a call-counting test. petr-muller approved on 2026-11-30 and the PR merged the same day.
 ---
 
 ## Gate
@@ -52,7 +55,7 @@ refresh_log:
 
 ## Summary
 
-Adds opt-in `ignore_merge_commits` config to `Owners`. When enabled for a repo, `owners-label` calls `ListPullRequestCommits` and bails out if any commit has >1 parent. Prevents spurious label pollution when users accidentally push merge commits. Off by default, zero impact on existing deployments.
+Adds opt-in `ignore_prs_with_merge_commits` config to `Owners`. When enabled for a repo, `owners-label` checks whether the PR would receive any OWNERS labels, then calls `ListPullRequestCommits` and bails out if any commit has >1 parent. Prevents spurious label pollution when users accidentally push merge commits. Off by default, zero impact on existing deployments.
 
 Since previous review:
 - `IgnoreMergeCommits` changed from a global `bool` to a `[]string` of `org` / `org/repo` entries (`pkg/plugins/config.go:256-259`), following the same shape as `SkipCollaborators`.
@@ -63,27 +66,11 @@ Since previous review:
 - No code changes since the 2026-09-22 review. On 2026-09-30, carterpewpew told Prucek that the config scope and shared lookup concerns were addressed and requested another look; no new inline comments or reviews followed as of this refresh.
 - No code changes since the 2026-09-30 refresh. Prucek approved on 2026-10-01 at 12:38 UTC. The approval notifier commented at 12:38 UTC that approval from a `pkg/plugins` approver is still needed; no new inline feedback was posted. The previously recorded gate concern about API call ordering remains unchanged.
 - No code changes since the 2026-10-10 gate; head remains `6a29c9593`. petr-muller reviewed on 2026-10-10 at 18:41 UTC (after the gate) with two inline comments: the config field name is misleading because whole PRs are skipped, not individual commits (`ignore_prs_with_merge_commits` proposed), and the merge-commit check should move below the no-labels early return, reinforcing the existing API-ordering should-fix.
+- Code changed from `6a29c9593` to `5356fa4a` (one rewritten commit, +75/-44 across five files): `IgnoreMergeCommits`/`ignore_merge_commits` renamed to `IgnorePRsWithMergeCommits`/`ignore_prs_with_merge_commits` (`pkg/plugins/config.go:289-292`, accessor at `:326-329`), and `ListPullRequestCommits` moved below the `neededLabels.Len() == 0` return (`pkg/plugins/owners-label/owners-label.go:86-102`).
+- `TestHandleIgnorePRsWithMergeCommits` now wraps the fake client in a `commitCountingClient` and asserts commit listing happens only when labels are needed; `plugin-config-documented.yaml` was regenerated for the new key.
+- carterpewpew replied to both inline threads on 2026-11-18 and requested another look; petr-muller approved on 2026-11-30 at 18:22 UTC, and the PR merged at 18:41 UTC (`5356fa4a`).
 
 ## Findings
-
-### [should-fix] Merge commit API call runs before label-need check
-- where: `pkg/plugins/owners-label/owners-label.go:77-99`
-- concern: `ListPullRequestCommits` executes before `GetPullRequestChanges`. When no OWNERS labels apply, the function early-exits at line 99 with comment "Return now to save API tokens". The commit-listing call is wasted in that case. Moving the label-need check before the merge commit check avoids the extra API call.
-- review comment: petr-muller (2026-10-10, PR #782 inline at `owners-label.go:88`) explicitly asked to reverse the order — run `GetPullRequestChanges` on all PRs and only call `ListPullRequestCommits` when the PR actually needs at least one label, reasoning that PRs needing no labels are likely more common than PRs with an accidental merge commit.
-- excerpt: |
-    if ignoreMergeCommits {
-        commits, err := ghc.ListPullRequestCommits(org, repo, number)
-        ...
-    }
-    // later:
-    if neededLabels.Len() == 0 {
-        // No labels requested for the given files. Return now to save API tokens.
-        return nil
-    }
-
-### [nit] Config field name `ignore_merge_commits` is misleading
-- where: `pkg/plugins/config.go:289-292`
-- concern: The implementation skips the entire PR when any commit is a merge commit, but the name reads as per-commit filtering. petr-muller (2026-10-10, PR #782 inline at `config.go:292`) suggested `ignore_prs_with_merge_commits`. The rename is cheap now and awkward after release, because the key is public configuration and the struct field is exported.
 
 ### [nit] Add comment noting relationship with mergecommitblocker
 - where: `pkg/plugins/owners-label/owners-label.go:77`
@@ -94,6 +81,16 @@ Since previous review:
 - concern: Happy paths are well-covered but no test verifies that a `ListPullRequestCommits` error is propagated rather than swallowed.
 
 ## Resolved
+
+### [should-fix] Merge commit API call runs before label-need check — resolved in 5356fa4a
+- where: `pkg/plugins/owners-label/owners-label.go:86-102`
+- original concern: `ListPullRequestCommits` executed before the `neededLabels.Len() == 0` early return, wasting the paginated commit listing for PRs that would get no labels. petr-muller (2026-10-10, PR #782 inline at `owners-label.go:88`) explicitly requested the reorder.
+- resolution: `ListPullRequestCommits` now runs after the no-labels return, with the comment "Only list commits once we know the PR would get labels". `TestHandleIgnorePRsWithMergeCommits` asserts zero commit-listing calls for the no-labels case.
+
+### [nit] Config field name `ignore_merge_commits` is misleading — resolved in 5356fa4a
+- where: `pkg/plugins/config.go:289-292`
+- original concern: The implementation skips the entire PR when any commit is a merge commit, but the name read as per-commit filtering. petr-muller (2026-10-10, PR #782 inline at `config.go:292`) suggested `ignore_prs_with_merge_commits`.
+- resolution: Field, JSON key, accessor, tests, and generated docs renamed to `IgnorePRsWithMergeCommits` / `ignore_prs_with_merge_commits`; the godoc now says the whole PR is skipped.
 
 ### [should-fix] Generated plugin-config-documented.yaml not regenerated — resolved in 6a29c9593
 - where: `pkg/plugins/plugin-config-documented.yaml:503-508`
@@ -139,4 +136,32 @@ Since previous review:
 
 ## Open questions
 
-- None. The prior question — whether reordering so the label-need check runs before merge-commit detection is acceptable — was answered by petr-muller on 2026-10-10 (`owners-label.go:88`); it is tracked under Findings as `[should-fix] Merge commit API call runs before label-need check`.
+- None. The prior question — whether reordering so the label-need check runs before merge-commit detection is acceptable — was answered by petr-muller on 2026-10-10 (`owners-label.go:88`) and resolved in `5356fa4a` (see Resolved).
+
+## Followups
+
+### [probe] tests: error-path coverage for `ListPullRequestCommits` in owners-label
+- category: tests
+- necessity: could
+- mode: probe
+- where: `pkg/plugins/owners-label/owners-label_test.go`
+- note: the one review nit that merged unfixed (see Findings) — accepted as a probe rather than a deliverable test, since the error path is two lines and the value is in hunting for ordering/label-leak bugs.
+
+```text
+Work in a checkout of the `kubernetes-sigs/prow` repository on the merged default branch. This is a throwaway probe: write tests only to exercise the `owners-label` merge-commit path, run them, triage every failure, and delete the probe tests before finishing.
+
+Context: PR #782 ("owners-label: add ignore_prs_with_merge_commits config option", merged as d4b241491bf8b10c5d489e34811e1dd77e1b23d1) added the opt-in key. In `pkg/plugins/owners-label/owners-label.go`, `handle()` now (1) calls `GetPullRequestChanges`, (2) returns early when `neededLabels.Len() == 0`, (3) only then, when `ignorePRsWithMergeCommits` is true, calls `ghc.ListPullRequestCommits` and returns nil if any commit has more than one parent. `TestHandleIgnorePRsWithMergeCommits` covers the happy paths and asserts the no-labels case makes zero commit-listing calls, but nothing exercises an error from `ListPullRequestCommits`.
+
+Task: write tests that exercise these behaviours:
+- `ListPullRequestCommits` returns an error: `handle` returns a non-nil error that wraps it, and no labels are added (no `AddLabel` calls, no partial label work).
+- `ListPullRequestCommits` returns an empty commit list: labels are still added (empty list must not be mistaken for a merge).
+- The merge commit is the last entry in a multi-commit list: `handle` returns nil and adds no labels.
+- No labels are needed, `ignorePRsWithMergeCommits` is true, and the fake client would error on `ListPullRequestCommits`: `handle` returns nil and `ListPullRequestCommits` is never called. This pins the ordering invariant.
+- With `ignorePRsWithMergeCommits` false, a PR containing a merge commit still gets labels (the behaviour is opt-in).
+
+Run the focused tests (`go test ./pkg/plugins/owners-label/...`). For each failure decide whether it is a real implementation bug or a wrong expectation / test mistake, and record the evidence.
+
+Acceptance criteria: every listed behaviour is exercised; every failure is classified with evidence (input, expected, actual). If a real bug is found, apply only the minimal fix needed and nothing else. If no real bug is found, leave the tree unchanged. Delete all probe tests before finishing. Report each failing case that revealed a bug so it can be kept as a regression test if wanted.
+
+Scope guard: do not refactor `handle` or `handlePullRequest`; do not keep any probe tests; do not change `pkg/plugins/config.go`, `pkg/plugins/plugin-config-documented.yaml`, or other plugins; no style-only edits and no unrelated fixes.
+```

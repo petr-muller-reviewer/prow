@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#755</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>assign: optionally restrict /assign on issues to org members</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/755">kubernetes-sigs/prow#755</a> · base <code>main</code> · head_sha <code>c7466956c24f</code> · reviewed_at <code>2026-11-30T18:05:08Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-red">gate: do-not-merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#755
+title: &quot;assign: optionally restrict /assign on issues to org members&quot;
+head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+base: main
+reviewed_at: 2026-11-30T18:05:08Z
+verdict: request-changes
+gate:
+  decision: do-not-merge
+  gated_at: 2026-11-30T18:11:29Z
+  gated_head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+  reviewed_head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+refresh_log:
+  - at: 2026-11-30T18:05:08Z
+    old_sha: 1ee75d56f07c27eec50c0714aa2b2762bbdbb472
+    new_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+    summary: &quot;Pure rebase onto main (merge base e62c1412 -&gt; 6dceccd0); PR hunks unchanged apart from rebase context. One author comment, no reviews or inline comments. Findings unchanged.&quot;</code></pre></details>
+<h2>Gate</h2>
+<p><strong>do-not-merge</strong> — three blocking findings from the local review are unaddressed at the current head, which contains the same PR hunks as the reviewed commit.</p>
+<p>The refresh confirmed <code>c7466956</code> is a pure rebase of the reviewed <code>1ee75d56</code> (only upstream context changed), so none of the gating defects were touched. The feature is opt-in and backward compatible, and @petr-muller's earlier <code>CHANGES_REQUESTED</code> concerns are substantively addressed, but a policy-enforcement feature whose malformed config can silently never apply, whose documented opt-out form does not opt out, and which posts two contradictory replies in warn mode should not merge.</p>
+<p>Gating list:</p>
+<ul>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1685-L1690">pkg/plugins/config.go:1685-1690</a></code> (REVIEW.md, blocking): <code>validateAssign()</code> never validates map keys; <code>org/repo/extra</code> or <code>&quot;&quot;</code> loads successfully but never matches <code>AssignFor()</code>.
+</li>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1176-L1184">pkg/plugins/config.go:1176-1184</a></code> (REVIEW.md, blocking): <code>AssignFor()</code> tests map values for non-nil, so a present <code>org/repo:</code> key with a nil value falls through to the org restriction instead of opting out.
+</li>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L264-L268">pkg/plugins/assign/assign.go:264-268</a></code> (REVIEW.md, blocking): warn mode posts the nudge, then returns <code>MissingUsers</code>, and <code>handle()</code> posts a second assignment-failure comment.
+</li></ul>
+<p>Findings disposition:</p>
+<ul>
+<li>@petr-muller's <code>CHANGES_REQUESTED</code> review (2026-08-12) is addressed at this head: the <code>restrict</code> struct, <code>HasConfigFor()</code> awareness, org-level/wildcard keys, issue-only gating, and the self-vs-someone documentation are all present. He has not re-reviewed since the 2026-09-30 refactor, so a re-review is advisable but is not the blocker.
+</li>
+<li>@Prucek's approval (2026-06-26) predates the <code>restrict</code> refactor; all his inline threads are addressed. @matthyx's docs/codegen request is satisfied by the regenerated <code>pkg/plugins/plugin-config-documented.yaml</code>.
+</li>
+<li>The local should-fix and nits still stand: a member's assignment depends on the label lookup (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/assign.go#L275-L279">assign.go:275-279</a></code>), a failed warning comment is only logged (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/assign.go#L265-L267">assign.go:265-267</a></code>), and lookup errors lack context (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/assign.go#L275-L285">assign.go:275-285</a></code>).
+</li></ul>
+<p>Merge risk:</p>
+<ul>
+<li>No backward-incompatible API or configuration change: <code>assign</code> is a new optional top-level plugins-config key, and without it <code>AssignFor()</code> returns <code>&amp;Assign{}</code> so <code>/assign</code> behaves exactly as before. New exported types and fields are additive.
+</li>
+<li>Behavioral change is confined to repositories that opt in. Once enabled, <code>/assign</code> on issues depends on the bot's org-membership API access; a permission failure aborts assignment (fail-closed) with only a server-side log, and neither the config docs nor the help text call out the required token permission. Worth a deployment note, not a merge blocker on its own.
+</li>
+<li><code>HasConfigFor()</code> now shards on <code>assign</code> keys; this only affects instances using supplemental-config sharding and is the intended behavior.
+</li></ul>
+<h2>Verdict</h2>
+<p>Request changes.</p>
+<p>The opt-in, issue-only policy preserves existing behavior, but three confirmed defects merit changes before merge: malformed scope keys silently never apply, a null repo entry fails to override an org restriction, and warn mode posts a nudge even when GitHub rejects the assignment. Restricted issue assignments also depend on GitHub membership access, so operators should verify the bot's credentials before broad rollout.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds per-repository, per-organization, and wildcard <code>assign</code> configuration with an optional <code>restrict</code> block and required <code>warn</code> or <code>block</code> action.
+</li>
+<li>Applies the restriction to <code>/assign</code> on issues based on the commenter's organization membership; pull requests and <code>/unassign</code> remain unrestricted.
+</li>
+<li>Allows issues with configured exempt labels to bypass the restriction, with case-insensitive label matching.
+</li>
+<li>Adds configuration validation, supplemental-config merging, scope detection, help text, and tests for the new behavior.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>The author force-pushed a rebase onto <code>main</code> (<code>1ee75d56</code> → <code>c7466956</code>, merge base <code>e62c1412</code> → <code>6dceccd0</code>) and asked for another look.
+</li>
+<li><code>git range-diff</code> over the five PR files shows only rebase context changes (upstream <code>MilestoneApplier</code> additions in <code>pkg/plugins/config.go</code>); the PR's own hunks are unchanged.
+</li>
+<li>No new reviews or inline comments; the only activity is the author's rebase comment on 2026-11-29.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>Validate assign scope keys</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1685-L1690">pkg/plugins/config.go:1685-1690</a></code>
+</li>
+<li>concern:<pre><code>`validateAssign()` checks the action but never validates map keys. A key such as `org/repo/extra` or `&quot;&quot;` loads successfully, yet `AssignFor()` only looks up exact `org/repo`, `org`, and `*` keys, so an intended access restriction silently never applies. Reject invalid keys and test the rejected forms.</code></pre>
+</li>
+<li>excerpt:<pre><code>func validateAssign(assign map[string]*Assign) error {
+    for key, cfg := range assign {
+        if cfg == nil || cfg.Restrict == nil {
+            continue
+        }
+        switch cfg.Restrict.Action {</code></pre>
+</li></ul>
+<h3><span class="tag c-red">blocking</span>Honor a null repo entry as an override</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1176-L1184">pkg/plugins/config.go:1176-1184</a></code>
+</li>
+<li>concern:<pre><code>The documented most-specific entry is supposed to replace an org or wildcard restriction, including an empty repo entry used to opt out. YAML `org/repo:` decodes to a present map key with a nil `*Assign`, but `AssignFor()` tests the value for non-nil and falls through to the org entry, so that repo remains restricted. The test covers `org/repo: {}` but not the equally natural null form. Check key presence before falling back, or reject null entries explicitly during validation.</code></pre>
+</li>
+<li>excerpt:<pre><code>if c.Assign[fmt.Sprintf(&quot;%s/%s&quot;, org, repo)] != nil {
+    return c.Assign[fmt.Sprintf(&quot;%s/%s&quot;, org, repo)]
+}
+if c.Assign[org] != nil {
+    return c.Assign[org]
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-red">blocking</span>Suppress the warn nudge when assignment fails</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L264-L268">pkg/plugins/assign/assign.go:264-268</a></code>
+</li>
+<li>concern:<pre><code>For a non-member in warn mode, `AssignIssue` can return `github.MissingUsers` when GitHub rejects an assignee. The code posts the nudge anyway, then returns the error to `handle()`, which posts a second assignment-failure comment. This leaves two bot replies for one command and suggests the assignment proceeded even when it did not. Post the nudge only for a successful assignment, or coordinate the two responses in one place.</code></pre>
+</li>
+<li>excerpt:<pre><code>assignErr := gc.AssignIssue(owner, repo, number, logins)
+if err := gc.CreateComment(owner, repo, number, plugins.FormatResponseRaw(e.Body, e.HTMLURL, e.User.Login, warnMessage(org, restrict.ExemptLabels))); err != nil {
+    log.WithError(err).Error(&quot;failed to post warning comment for /assign by a non-org-member&quot;)
+}
+return assignErr</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Let an org member assign when label lookup fails</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L275-L285">pkg/plugins/assign/assign.go:275-285</a></code>
+</li>
+<li>concern:<pre><code>With `exempt_labels` configured, `commenterMayAssign()` fetches labels before checking the commenter. A label API failure therefore stops even a confirmed org member&#x27;s `/assign`, although member assignments do not depend on an exemption. Check membership on label lookup failure so members can still assign while non-members remain fail-closed.</code></pre>
+</li>
+<li>excerpt:<pre><code>labels, err := gc.GetIssueLabels(owner, repo, number)
+if err != nil {
+    return false, err
+}
+if hasExemptLabel(labels, exemptLabels) {
+    return true, nil
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Report a failed warning-comment post</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L265-L268">pkg/plugins/assign/assign.go:265-268</a></code>
+</li>
+<li>concern:<pre><code>When assignment succeeds but `CreateComment` fails, the handler returns success after logging the failure, so users never receive the configured warning. Surface the comment failure to operators without blindly retrying the already completed assignment.</code></pre>
+</li>
+<li>excerpt:<pre><code>if err := gc.CreateComment(owner, repo, number, plugins.FormatResponseRaw(e.Body, e.HTMLURL, e.User.Login, warnMessage(org, restrict.ExemptLabels))); err != nil {
+    log.WithError(err).Error(&quot;failed to post warning comment for /assign by a non-org-member&quot;)
+}
+return assignErr</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Add context to lookup errors</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L275-L285">pkg/plugins/assign/assign.go:275-285</a></code>
+</li>
+<li>concern:<pre><code>Raw label and membership API errors are returned without the issue, org, or lookup operation, making failures harder to diagnose in a multi-repository installation. Wrap them with that context.</code></pre>
+</li>
+<li>excerpt:<pre><code>if err != nil {
+    return false, err
+}
+return gc.IsMember(org, commenter)</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<h3>[previously should-fix] HasConfigFor() did not recognize Assign</h3>
+<ul>
+<li>resolved by: <code>HasConfigFor()</code> now includes <code>Assign</code> in its equality baseline and enumerates org, repo, and wildcard keys; <code>TestHasConfigFor</code> covers all three scopes.
+</li></ul>
+<h3>[previously should-fix] Restriction fields were flat on Assign</h3>
+<ul>
+<li>resolved by: The fields now live under optional <code>Assign.Restrict</code>, and <code>validateAssign()</code> requires <code>restrict.action</code> to be <code>warn</code> or <code>block</code>.
+</li></ul>
+<h3>[previously question] Restriction scope and membership direction were unclear</h3>
+<ul>
+<li>resolved by: The code, config comments, help text, and tests now specify issue-only behavior and check the commenter's membership rather than assignment targets.
+</li></ul>
+<h3>[previously question] Org-level and wildcard lookup lacked direct tests</h3>
+<ul>
+<li>resolved by: <code>TestAssignFor</code> now exercises org, repo, wildcard, precedence, and an empty <code>{}</code> repo override.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Reviewed the five-file PR diff against merge base <code>e62c14122b7de539fb60236fb8085c0fd1f5dc83</code> at head <code>1ee75d56f07c27eec50c0714aa2b2762bbdbb472</code>.
+</li>
+<li>Refreshed at <code>c7466956c24f8221e16777314c19ac9fb57c4017</code>: <code>git range-diff</code> between merge bases <code>e62c1412</code> and <code>6dceccd0</code> shows no change to the PR's hunks, so all cited <code>file:line</code> locations and the three blocking scenarios still stand.
+</li>
+<li><code>newAssignHandler</code> gates the restriction on <code>!e.IsPR</code>; the existing <code>handle()</code> uses <code>gc.UnassignIssue</code> separately for <code>/unassign</code>.
+</li>
+<li><code>commenterMayAssign</code> bypasses membership checks on exempt labels and propagates label and membership lookup errors.
+</li>
+<li><code>validateAssign</code> rejects missing or unsupported actions for non-nil <code>restrict</code> blocks.
+</li>
+<li>Supplemental config merging and <code>HasConfigFor()</code> include the new <code>Assign</code> map.
+</li>
+<li>Inspected <code>TestAssignRestrict</code>, <code>TestValidateAssign</code>, <code>TestAssignFor</code>, <code>TestHasConfigFor</code>, and <code>TestMergeFrom</code>; the three blocking scenarios above lack direct coverage. The Code Quality reviewer ran <code>go test ./pkg/plugins/assign ./pkg/plugins</code> successfully at this head.
+</li>
+<li>Existing configurations retain their <code>/assign</code> behavior when <code>restrict</code> is absent; PR assignments and <code>/unassign</code> remain available when it is present.
+</li>
+<li>GitHub's <a href="https://docs.github.com/en/rest/orgs/members?apiVersion=2022-11-28#check-organization-membership-for-a-user">organization membership endpoint</a> documents <code>Members: read</code> for fine-grained tokens and a <code>302</code> response when the requester is not an org member; the Prow client converts that <code>302</code> to an error.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Should an empty repo override written as <code>org/repo:</code> disable the inherited restriction, like <code>org/repo: {}</code>?
+</li>
+<li>In warn mode, should a failed assignment produce only the existing GitHub failure response?
+</li>
+<li>Can the deployment bot read private org membership in each org that will enable this restriction, and will the rollout start with one repository before org-wide or wildcard scope?
+</li></ul>
+</main></body></html>

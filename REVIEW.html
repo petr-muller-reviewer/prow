@@ -31,13 +31,13 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>assign: optionally restrict /assign on issues to org members</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/755">kubernetes-sigs/prow#755</a> · base <code>main</code> · head_sha <code>c7466956c24f</code> · reviewed_at <code>2026-11-30T18:05:08Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/755">kubernetes-sigs/prow#755</a> · base <code>main</code> · head_sha <code>c7466956c24f</code> · reviewed_at <code>2026-12-02T14:56:21Z</code></div>
 <div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-red">gate: do-not-merge</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#755
 title: &quot;assign: optionally restrict /assign on issues to org members&quot;
 head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
 base: main
-reviewed_at: 2026-11-30T18:05:08Z
+reviewed_at: 2026-12-02T14:56:21Z
 verdict: request-changes
 gate:
   decision: do-not-merge
@@ -45,6 +45,10 @@ gate:
   gated_head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
   reviewed_head_sha: c7466956c24f8221e16777314c19ac9fb57c4017
 refresh_log:
+  - at: 2026-12-02T14:56:21Z
+    old_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+    new_sha: c7466956c24f8221e16777314c19ac9fb57c4017
+    summary: &quot;No code change at head c7466956. @dims asked whether the PR is ready to land, citing interest in enabling it in kubernetes/kubernetes; no new reviews or inline comments. Findings and gate unchanged.&quot;
   - at: 2026-11-30T18:05:08Z
     old_sha: 1ee75d56f07c27eec50c0714aa2b2762bbdbb472
     new_sha: c7466956c24f8221e16777314c19ac9fb57c4017
@@ -97,12 +101,18 @@ refresh_log:
 </li>
 <li>No new reviews or inline comments; the only activity is the author's rebase comment on 2026-11-29.
 </li></ul>
+<p>Since previous review (2026-12-02):</p>
+<ul>
+<li>No code changes: head remains <code>c7466956</code>; no new reviews or inline comments.
+</li>
+<li>@dims asked on 2026-12-02 whether the PR is ready to land, citing interest in turning the restriction on in <code>kubernetes/kubernetes</code>.
+</li></ul>
 <h2>Findings</h2>
 <h3><span class="tag c-red">blocking</span>Validate assign scope keys</h3>
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1685-L1690">pkg/plugins/config.go:1685-1690</a></code>
 </li>
-<li>concern:<pre><code>`validateAssign()` checks the action but never validates map keys. A key such as `org/repo/extra` or `&quot;&quot;` loads successfully, yet `AssignFor()` only looks up exact `org/repo`, `org`, and `*` keys, so an intended access restriction silently never applies. Reject invalid keys and test the rejected forms.</code></pre>
+<li>concern:<pre><code>`validateAssign()` checks the action but never validates map keys. A key such as `org/repo/extra`, `Kubernetes/Prow`, or `&quot;&quot;` loads successfully, yet `AssignFor()` only looks up exact `org/repo`, `org`, and `*` keys, so an intended access restriction silently never applies. This is not only a `checkconfig` gap: `validateAssign()` runs from `Configuration.Validate()` on Prow&#x27;s normal plugin-config load (`pkg/plugins/plugins.go:358`) as well, so malformed keys are accepted at startup and config reload too. The fix turns the silent no-op into a config load error. Reject invalid keys and test the rejected forms.</code></pre>
 </li>
 <li>excerpt:<pre><code>func validateAssign(assign map[string]*Assign) error {
     for key, cfg := range assign {
@@ -115,7 +125,7 @@ refresh_log:
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/config.go#L1176-L1184">pkg/plugins/config.go:1176-1184</a></code>
 </li>
-<li>concern:<pre><code>The documented most-specific entry is supposed to replace an org or wildcard restriction, including an empty repo entry used to opt out. YAML `org/repo:` decodes to a present map key with a nil `*Assign`, but `AssignFor()` tests the value for non-nil and falls through to the org entry, so that repo remains restricted. The test covers `org/repo: {}` but not the equally natural null form. Check key presence before falling back, or reject null entries explicitly during validation.</code></pre>
+<li>concern:<pre><code>The documented most-specific entry is supposed to replace an org or wildcard restriction, including an empty repo entry used to opt out. YAML `org/repo:` decodes to a present map key with a nil `*Assign`, but `AssignFor()` tests the value for non-nil and falls through to the org entry, so that repo remains restricted; a null org entry falls through to `*` the same way. Because the null form resolves correctly when there is no inherited restriction, it appears to work until deployed under an org-wide or global policy. The test covers `org/repo: {}` but not the equally natural null form. Check key presence before falling back, or reject null entries explicitly during validation.</code></pre>
 </li>
 <li>excerpt:<pre><code>if c.Assign[fmt.Sprintf(&quot;%s/%s&quot;, org, repo)] != nil {
     return c.Assign[fmt.Sprintf(&quot;%s/%s&quot;, org, repo)]
@@ -128,7 +138,7 @@ if c.Assign[org] != nil {
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c7466956c24f8221e16777314c19ac9fb57c4017/pkg/plugins/assign/assign.go#L264-L268">pkg/plugins/assign/assign.go:264-268</a></code>
 </li>
-<li>concern:<pre><code>For a non-member in warn mode, `AssignIssue` can return `github.MissingUsers` when GitHub rejects an assignee. The code posts the nudge anyway, then returns the error to `handle()`, which posts a second assignment-failure comment. This leaves two bot replies for one command and suggests the assignment proceeded even when it did not. Post the nudge only for a successful assignment, or coordinate the two responses in one place.</code></pre>
+<li>concern:<pre><code>For a non-member in warn mode, the code posts the nudge before checking the result of `AssignIssue`, so every failure produces misleading output. With `github.MissingUsers` (for example, `/assign @alice @bob` where `bob` is not assignable, or any partial assignment), the nudge is followed by `handle()`&#x27;s assignment-failure comment, leaving two contradictory bot replies for one command. With any other error (403, 422 for an unknown login, 5xx, network), `handle()` returns the error without a user-facing response, so the contributor sees only the nudge and can believe they were assigned when nothing was. Block mode is unaffected because it fails before calling `AssignIssue`. Post the nudge only when `assignErr == nil`; on error, let `handle()` post a single response (optionally a warn-specific failure message that also explains the membership restriction), and for partial success name the failed users in one combined comment.</code></pre>
 </li>
 <li>excerpt:<pre><code>assignErr := gc.AssignIssue(owner, repo, number, logins)
 if err := gc.CreateComment(owner, repo, number, plugins.FormatResponseRaw(e.Body, e.HTMLURL, e.User.Login, warnMessage(org, restrict.ExemptLabels))); err != nil {

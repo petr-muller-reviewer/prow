@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1102</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump cloud.google.com/go/storage from 1.70.0 to 1.71.0</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1102">kubernetes-sigs/prow#1102</a> · base <code>main</code> · head_sha <code>3c2a7a8307a2</code> · reviewed_at <code>2026-12-02T16:58:43Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Safe to merge: a soaked, tagged storage release with no advisories, light centralized usage, and a clean build.</p>
+<p><code>cloud.google.com/go/storage</code> 1.71.0 (released 2026-11-14, ~16 days old) is additive OpenTelemetry tracing/metrics plus reader bug fixes on paths we actually exercise (<code>ObjectHandle.NewReader</code> in <code>pkg/io</code>). OSV has no storage advisories at old/new, and govulncheck shows no change in module-level findings. Usage is centralized in <code>pkg/io</code> plus tests. The tree builds and <code>go mod verify</code> passes. The only nuance is that v1.71.1 already exists and pulls further fixes; its headline path-traversal fix is in <code>DownloadDirectory</code>, which we don't use.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>cloud.google.com/go/storage</code> 1.70.0 → 1.71.0 (dependabot).
+</li>
+<li>Pulls required direct transitives: <code>cloud.google.com/go/auth</code> 0.24.3 → 0.24.4 and <code>google.golang.org/api</code> 0.307.0 → 0.312.0, plus the <code>genproto/googleapis/api</code> pseudo-version.
+</li>
+<li>Sweeps indirect deps (<code>iam</code>, <code>longrunning</code>, <code>oauth2adapt</code>, <code>enterprise-certificate-proxy</code>, <code>x/mod</code>, genproto rpc, OTel exporter/detectors) as a consequence of <code>go mod tidy</code>.
+</li>
+<li>Drops <code>GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp</code> in favor of <code>go.opentelemetry.io/contrib/detectors/gcp</code> v1.47.0.
+</li>
+<li>Changes only <code>go.mod</code> and <code>go.sum</code>; no project source.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>PR pins 1.71.0 while 1.71.1 is already published</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/3c2a7a8307a25dcea279d1780834289119c05038/go.mod#L10">go.mod:10</a></code>
+</li>
+<li>concern: v1.71.1 shipped 2026-11-26 (before this PR was opened on 2026-11-27) and carries further bug fixes. The security-relevant one (path-traversal/symlink confinement in <code>DownloadDirectory</code>) does not affect us because we don't call <code>DownloadDirectory</code>/<code>Composer</code>/<code>MultiRangeDownloader</code>, so merging 1.71.0 is acceptable. Worth a follow-up to 1.71.1 once it has soaked, rather than blocking this.
+</li>
+<li>excerpt:<pre><code>cloud.google.com/go/storage v1.71.0</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Classification: dep-only (<code>git diff --stat</code> shows only <code>go.mod</code>, <code>go.sum</code>), so no standard code review applies.
+</li>
+<li>Freshness: tagged release <code>refs/tags/storage/v1.71.0</code>; proxy commit time 2026-11-16, release-please date 2026-11-14 — past the 2-week soak.
+</li>
+<li>OSV: no advisories for storage 1.70.0, 1.71.0, or 1.71.1.
+</li>
+<li>govulncheck module scan (base vs head): identical findings, both unrelated and unchanged — GO-2023-1901 (<code>tektoncd/pipeline</code> v1.16.0) and GO-2026-5932 (<code>golang.org/x/crypto</code> v0.58.0). No storage findings, so no symbol scan needed.
+</li>
+<li>Usage: <code>go mod why</code> → <code>sigs.k8s.io/prow/pkg/io</code>; 7 non-test files in <code>pkg/io</code>, <code>pkg/spyglass</code>, <code>pkg/tide/history</code>, <code>pkg/gerrit/client</code> (the latter three mostly tests).
+</li>
+<li>Changelog: reader fix "Do not discard seen bytes on 206 Partial Content during reader reopen" applies to our <code>NewReader</code> calls (<code><a href="https://github.com/kubernetes-sigs/prow/blob/3c2a7a8307a25dcea279d1780834289119c05038/pkg/io/opener.go#L237">pkg/io/opener.go:237</a></code>, <code>:247</code>); MultiRangeDownloader/Composer fixes don't apply.
+</li>
+<li>Transitives: <code>google.golang.org/api</code> range is 27 commits, essentially all "auto-regenerate discovery clients"; <code>auth</code> 0.24.4 fixes are favorable (DirectPath TLS, JWT exp expiry); <code>enterprise-certificate-proxy</code> 0.3.25 hardens its proxy (loopback + shared-secret), relevant only if ECP is configured.
+</li>
+<li>Build/verify: <code>go build ./pkg/io/... ./pkg/spyglass/... ./pkg/tide/history/... ./pkg/gerrit/client/...</code> exit 0; <code>go mod verify</code> all modules verified.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>None blocking. If we actively use <code>enterprise-certificate-proxy</code> credential proxying, the 0.3.25 hardening is a definite win; otherwise it's incidental.
+</li></ul>
+<h2>Dependency followups</h2>
+<p>No improvement opportunities identified.</p>
+<p>Examined ranges:</p>
+<ul>
+<li><code>cloud.google.com/go/storage</code> 1.70.0 → 1.71.0 (direct): 1.71.0 adds opt-in OpenTelemetry tracing/metrics and <code>ReaderObjectAttrs.Unfinalized</code>. The repo imports no <code>go.opentelemetry.io/otel</code> SDK/exporter (nothing outside the module graph), so there is no pipeline to surface the new spans/metrics, and we do not consume <code>ReaderObjectAttrs</code>. The only non-generated deprecation in the package (<code>PublicAccessPreventionUnspecified</code>, <code>bucket.go</code>) predates this bump and we don't use it.
+</li>
+<li><code>cloud.google.com/go/auth</code> 0.24.3 → 0.24.4 (direct): bug fixes only (DirectPath TLS, JWT exp expiry); no deprecations.
+</li>
+<li><code>google.golang.org/api</code> 0.307.0 → 0.312.0 (direct): 27 commits, essentially all "auto-regenerate discovery clients"; nothing actionable for our GCS usage.
+</li>
+<li><code>google.golang.org/genproto/googleapis/{api,rpc}</code> pseudo bumps (direct/indirect): generated API surface only.
+</li>
+<li><code>github.com/googleapis/enterprise-certificate-proxy</code> 0.3.23 → 0.3.25 (indirect): proxy hardening only; no API change at our call sites.
+</li>
+<li><code>cloud.google.com/go/iam</code> 1.14.0 → 1.15.1, <code>cloud.google.com/go/longrunning</code> 1.3.0 → 1.5.0, <code>cloud.google.com/go/auth/oauth2adapt</code> 0.3.0 → 0.3.1, <code>golang.org/x/mod</code> 0.42.0 → 0.43.0, and the OTel exporter/detector bumps: not imported by us directly; no deprecations touching our code.
+</li></ul>
+<p>Reason: the changelog only adds opt-in observability and fixes; it deprecates no API we call and offers no new feature with a concrete call site in <code>pkg/io</code>.</p>
+</main></body></html>

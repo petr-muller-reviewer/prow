@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1098</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>peribolos: add --ignore-enterprise-team-members</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1098">kubernetes-sigs/prow#1098</a> · base <code>main</code> · head_sha <code>03881476120d</code> · reviewed_at <code>2026-12-03T23:14:33Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve with suggestions. The change is two lines plus a flag, mirrors existing enterprise-team handling, defaults off (no breaking changes), and is covered by a behavioral test that proves repo access and regular-team sync still work; the remaining items are hardening and documentation polish, not correctness blockers.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds <code>--ignore-enterprise-team-members</code> (default false) to <code>options</code> and <code>parseArgs</code>.
+</li>
+<li>In <code>configureTeamAndMembers</code>, skips <code>configureTeamMembers</code> (members, maintainers, invitations) for teams whose <code>Type</code> is <code>enterprise</code>, only when <code>--fix-team-members</code> is set.
+</li>
+<li>Leaves team metadata, repo-permission reconciliation (<code>--fix-team-repos</code>), and org-role reconciliation working for the enterprise team.
+</li>
+<li>Documents the flag and the intended invocation for managing an enterprise team's repo access.
+</li>
+<li>Adds an httptest-backed <code>configureOrg</code> regression test covering empty roster, ignored roster, and default reconciliation.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Warn when a declared enterprise roster is silently ignored</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L1647-L1652">cmd/peribolos/main.go:1647-1652</a></code>
+</li>
+<li>concern: With the flag on and <code>members</code>/<code>maintainers</code> still declared, the roster is dropped with only an Info line. A Warn when <code>len(team.Members)+len(team.Maintainers) &gt; 0</code> tells operators their config is not being applied. Flagged by Code Quality and Deployment Risk.
+</li>
+<li>excerpt:<pre><code>// Configure team members
+if !opt.fixTeamMembers {
+    logrus.Infof(&quot;Skipping %s member configuration&quot;, name)
+} else if skipMembership {
+    logrus.Infof(&quot;Skipping %s member configuration: enterprise team membership is managed at the enterprise level&quot;, name)</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>The EditTeam/no-type invariant is untested</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main_test.go#L1840-L1858">cmd/peribolos/main_test.go:1840-1858</a></code>
+</li>
+<li>concern: The test config never changes metadata, so <code>configureTeam</code> returns nil and the defensive <code>skipMembership</code>-before-<code>gt = *updated</code> ordering (the reason for the comment at <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/main.go#L1630">main.go:1630</a></code>) is never exercised. Add a subtest that patches a description and returns a team without <code>type</code>, then assert membership is still skipped. Flagged by Code Quality and Maintainability.
+</li>
+<li>excerpt:<pre><code>opt := options{
+    confirm:                     true,
+    fixTeams:                    true,
+    fixTeamMembers:              true,
+    fixTeamRepos:                true,
+    fixOrgRoles:                 true,
+    ignoreEnterpriseTeamMembers: tc.ignoreEnterpriseMembers,
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Enterprise-flag interaction is only enforced by prose</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L149-L159">cmd/peribolos/main.go:149-159</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L950">cmd/peribolos/main.go:950</a></code>
+</li>
+<li>concern: <code>--ignore-enterprise-team-members</code> is a silent no-op without <code>--fix-team-members</code>, and setting it together with <code>--ignore-enterprise-teams</code> filters the declared enterprise team out of <code>configureTeams</code> so it looks missing and <code>CreateTeam</code> is attempted. Add parse-time validation (requires <code>--fix-team-members</code>, conflicts with <code>--ignore-enterprise-teams</code>) or at least a cross-reference in <code>--help</code>. Flagged by Maintainability, Code Quality, and Deployment Risk.
+</li>
+<li>excerpt:<pre><code>if o.fixTeamMembers &amp;&amp; !o.fixTeams {
+    return fmt.Errorf(&quot;--fix-team-members requires --fix-teams&quot;)
+}
+
+if o.fixTeamRepos &amp;&amp; !o.fixTeams {
+    return fmt.Errorf(&quot;--fix-team-repos requires --fix-teams&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Document the <code>type</code> dependency and skip count</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L95">cmd/peribolos/main.go:95</a></code>
+</li>
+<li>concern: The guard only works when <code>ListTeams</code> returns <code>type</code>. Document that dependency and consider a run-level "N enterprise teams skipped" log so operators can confirm the flag engaged.
+</li>
+<li>excerpt:<pre><code>flags.BoolVar(&amp;o.ignoreEnterpriseTeamMembers, &quot;ignore-enterprise-team-members&quot;, false, &quot;Skip enterprise team member and maintainer reconciliation when --fix-team-members is set&quot;)</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Narrow the regression test or share the request recorder</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main_test.go#L1729-L1869">cmd/peribolos/main_test.go:1729-1869</a></code>
+</li>
+<li>concern: This is the only <code>configureOrg</code>-level test and it pins an exact request set spanning unrelated subsystems (team repos, org roles), so unrelated refactors can break a membership test. Narrow <code>opt</code> to <code>fixTeams</code>+<code>fixTeamMembers</code> or extract the request-recording server into a helper.
+</li>
+<li>excerpt:<pre><code>&quot;GET /orgs/example/organization-roles&quot;:                          {response: `{&quot;roles&quot;:[{&quot;id&quot;:3,&quot;name&quot;:&quot;Security manager&quot;}]}`},
+&quot;GET /orgs/example/organization-roles/3/teams&quot;:                  {response: &quot;[]&quot;},
+&quot;PUT /orgs/example/organization-roles/teams/ent:platform-sre/3&quot;: {},</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Docs placement and <code>--fix-teams</code> dependency</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/site/content/en/docs/components/cli-tools/peribolos.md#L188-L191">site/content/en/docs/components/cli-tools/peribolos.md:188-191</a></code>
+</li>
+<li>concern: The four-flag recipe sits in the "safety checks" list, and it implies <code>--fix-team-members</code> is needed for repo access (only <code>--fix-teams</code> + <code>--fix-team-repos</code> are). A dedicated "Enterprise teams" subsection would age better.
+</li>
+<li>excerpt:<pre><code>* `--ignore-enterprise-team-members=false` - with `--fix-team-members`, leave enterprise team members and maintainers managed at the enterprise level and continue reconciling organization team membership.
+  To manage an enterprise team&#x27;s repository access, declare the team by its current name under `teams`, set `repos`, and use `--fix-teams --fix-team-members --fix-team-repos --ignore-enterprise-team-members`.</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Note the dump to apply gap</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L276-L318">cmd/peribolos/main.go:276-318</a></code>
+</li>
+<li>concern: <code>--dump</code> still emits enterprise-team rosters when <code>--ignore-enterprise-teams</code> is off, so a dump-then-apply cycle produces rosters the new flag silently ignores. Worth a doc note or a test pinning the behavior.
+</li>
+<li>excerpt:<pre><code>teams, err := client.ListTeams(orgName)</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Does the flag need to protect <code>--fix-org-members</code> too?</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L674-L693">cmd/peribolos/main.go:674-693</a></code>
+</li>
+<li>concern: Enterprise-member exclusion in <code>configureOrgMembers</code> only activates with <code>--ignore-enterprise-teams</code>, so <code>--fix-org-members</code> plus the new flag can still remove enterprise-conferred org members. The docs say <code>--fix-org-members</code> is separate; is that intentional?
+</li>
+<li>excerpt:<pre><code>if opt.ignoreEnterpriseTeams {
+    allTeams, err := client.ListTeams(orgName)
+    ...
+    have.super = have.super.Difference(enterpriseMembers)
+    have.members = have.members.Difference(enterpriseMembers)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Fail-open if <code>ListTeams</code> omits <code>type</code></h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/03881476120d8b66bd9d89915209f0747f9ff0cc/cmd/peribolos/main.go#L1631">cmd/peribolos/main.go:1631</a></code>
+</li>
+<li>concern: If a GHES version does not return <code>type</code>, <code>Type</code> is empty, the skip never engages, and enterprise members are removed with no warning. Which versions are supported, and should the flag warn when it cannot identify any enterprise team?
+</li>
+<li>excerpt:<pre><code>skipMembership := opt.ignoreEnterpriseTeamMembers &amp;&amp; gt.Type == github.TeamTypeEnterprise</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>No config schema or struct-tag changes; the flag defaults to false and rollback is trivial.
+</li>
+<li><code>skipMembership</code> is computed before <code>configureTeam</code> can reassign <code>gt</code> from the EditTeam response, so a response that drops <code>type</code> does not disable the skip.
+</li>
+<li>Metadata updates, repo-permission reconciliation, and org-role reconciliation still run for the enterprise team; regular org-team membership still reconciles.
+</li>
+<li>Default-off behavior is unchanged; <code>TestOptions</code> covers flag parsing.
+</li>
+<li><code>go test ./cmd/peribolos</code>, <code>go vet ./cmd/peribolos</code>, and <code>gofmt -l</code> are clean.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Should <code>--ignore-enterprise-teams</code> + <code>--ignore-enterprise-team-members</code> be rejected at parse time?
+</li>
+<li>Should the new flag also exclude enterprise-conferred members from <code>configureOrgMembers</code>?
+</li>
+<li>What GHES versions omit <code>type</code>, and should Peribolos warn when the flag cannot identify any enterprise team?
+</li></ul>
+</main></body></html>

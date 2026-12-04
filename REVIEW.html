@@ -41,21 +41,21 @@ reviewed_at: 2026-12-04T11:42:17Z
 verdict: request-changes
 gate:
   decision: hold
-  gated_at: 2026-12-03T23:52:02Z
-  gated_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
-  reviewed_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
+  gated_at: 2026-12-04T13:57:41Z
+  gated_head_sha: 014b2e606669ada764ff80c859b1a21bd0fc1848
+  reviewed_head_sha: 5869c89e25eab68a5eb99025ceba86b6ea7c5e79
 refresh_log:
   - at: 2026-12-04T11:42:17Z
     from: 5efc0360c1d67f91ef4864760e445c346adf8fca
     to: 5869c89e25eab68a5eb99025ceba86b6ea7c5e79
     summary: &quot;Batches now send plain ISSUE searches with each rule&#x27;s original query text; ISSUE_ADVANCED, AdvancedQuery and AdvancedOrgQueries were deleted, resolving the advanced-search dependency and memoization questions.&quot;</code></pre></details>
 <h2>Gate</h2>
-<p><strong>Hold.</strong> Gated at <code>5efc0360c</code>; the 2026-12-04 refresh (<code>5869c89e2</code>) removed the <code>ISSUE_ADVANCED</code> dependency, so that gating item is resolved. The fallback item still stands, so the decision is unchanged.</p>
+<p><strong>Hold.</strong> Gated at <code>014b2e606</code>, whose tree is identical to the reviewed <code>5869c89e2</code> (a force-pushed squash with no content change), and GitHub still carries no human reviews or inline feedback. The unaddressed fallback should-fix is unchanged, so the decision stands.</p>
 <p>Gating list:</p>
 <ul>
 <li><strong>Fallback gating and deadline — not addressed</strong> (<code>REVIEW.md</code> [should-fix], <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query.go#L95-L121">pkg/tide/query.go:95-121</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/github.go#L241">pkg/tide/github.go:241</a></code>). Every batch error still retries all originals, and each retry opens a fresh five-minute context; rate-limit or auth failures multiply requests fivefold and a batch can hold its slot for roughly 30 minutes. Unblocks by retrying only batch-specific errors (missing or partial alias responses, &gt;1,000 matches, resource limits) and sharing one deadline, or by justifying the amplification.
 </li>
-<li><strong>Advanced-search dependency — resolved by <code>5869c89e2</code>.</strong> Batches now issue <code>search(type: ISSUE, ...)</code> with each rule's original query text; <code>ISSUE_ADVANCED</code> no longer appears in the codebase.
+<li><strong>Advanced-search dependency — resolved.</strong> Batches issue <code>search(type: ISSUE, ...)</code> with each rule's original query text; <code>ISSUE_ADVANCED</code> no longer appears in the codebase.
 </li>
 <li><strong>Page-budget serialization — can't-tell</strong> (<code>REVIEW.md</code> [question], <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query_batch.go#L79">pkg/tide/query_batch.go:79</a></code>). The shared 37-PR budget gives each active alias 7 PRs, so a batch of result-heavy rules pages sequentially with roughly five times the round trips of the same searches run in parallel. The PR measures only groups matching 0 and 7 PRs. Unblocks with a live check of a result-heavy group or an explicit "acceptable" call.
 </li>
@@ -69,7 +69,7 @@ refresh_log:
 </li>
 <li>Observability risk: the sync <code>query_id</code> metric label changes format, so dashboards and alerts keyed on per-query indices lose those series.
 </li>
-<li>Result correctness: independent aliases preserve per-rule semantics, and the latest commit adds a test asserting each batched query's tokens equal its original <code>Query()</code>/<code>OrgQueries()</code> output, so no silent-omission risk was found.
+<li>Result correctness: independent aliases preserve per-rule semantics, and a test asserts each batched query's tokens equal its original <code>Query()</code>/<code>OrgQueries()</code> output, so no silent-omission risk was found.
 </li></ul>
 <h2>Verdict</h2>
 <p>Request changes. Batching independent searches as GraphQL aliases is the right shape and is well tested, but the batch fallback still fires on every error and re-runs all originals sequentially, each with a fresh five-minute deadline — so quota exhaustion multiplies requests fivefold and one slow batch can hold its concurrency slot for roughly half an hour.</p>

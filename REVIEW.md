@@ -7,9 +7,9 @@ reviewed_at: 2026-12-04T11:42:17Z
 verdict: request-changes
 gate:
   decision: hold
-  gated_at: 2026-12-03T23:52:02Z
-  gated_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
-  reviewed_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
+  gated_at: 2026-12-04T13:57:41Z
+  gated_head_sha: 014b2e606669ada764ff80c859b1a21bd0fc1848
+  reviewed_head_sha: 5869c89e25eab68a5eb99025ceba86b6ea7c5e79
 refresh_log:
   - at: 2026-12-04T11:42:17Z
     from: 5efc0360c1d67f91ef4864760e445c346adf8fca
@@ -21,12 +21,12 @@ refresh_log:
 
 ## Gate
 
-**Hold.** Gated at `5efc0360c`; the 2026-12-04 refresh (`5869c89e2`) removed the `ISSUE_ADVANCED` dependency, so that gating item is resolved. The fallback item still stands, so the decision is unchanged.
+**Hold.** Gated at `014b2e606`, whose tree is identical to the reviewed `5869c89e2` (a force-pushed squash with no content change), and GitHub still carries no human reviews or inline feedback. The unaddressed fallback should-fix is unchanged, so the decision stands.
 
 Gating list:
 
 - **Fallback gating and deadline — not addressed** (`REVIEW.md` [should-fix], `pkg/tide/query.go:95-121`, `pkg/tide/github.go:241`). Every batch error still retries all originals, and each retry opens a fresh five-minute context; rate-limit or auth failures multiply requests fivefold and a batch can hold its slot for roughly 30 minutes. Unblocks by retrying only batch-specific errors (missing or partial alias responses, >1,000 matches, resource limits) and sharing one deadline, or by justifying the amplification.
-- **Advanced-search dependency — resolved by `5869c89e2`.** Batches now issue `search(type: ISSUE, ...)` with each rule's original query text; `ISSUE_ADVANCED` no longer appears in the codebase.
+- **Advanced-search dependency — resolved.** Batches issue `search(type: ISSUE, ...)` with each rule's original query text; `ISSUE_ADVANCED` no longer appears in the codebase.
 - **Page-budget serialization — can't-tell** (`REVIEW.md` [question], `pkg/tide/query_batch.go:79`). The shared 37-PR budget gives each active alias 7 PRs, so a batch of result-heavy rules pages sequentially with roughly five times the round trips of the same searches run in parallel. The PR measures only groups matching 0 and 7 PRs. Unblocks with a live check of a result-heavy group or an explicit "acceptable" call.
 - **`query_id` label format — nit disposition** (`pkg/tide/query.go:56-63`). Sync series move from per-query indices to `1,2,3`; documented in `config.md` but not release-noted.
 
@@ -35,7 +35,7 @@ Merge risk:
 - No exported Go API or config-schema breakage: the only exported additions are tests, `constructQuery` is unexported, and there are no new or removed JSON config fields versus `26152b225`.
 - Behavioral risk spans every Tide sync deployment: batching is unconditional with no config toggle, and any systematic batch failure (secondary rate limits, timeouts) expands each batch into up to five sequential searches, reducing effective `max_query_concurrency`.
 - Observability risk: the sync `query_id` metric label changes format, so dashboards and alerts keyed on per-query indices lose those series.
-- Result correctness: independent aliases preserve per-rule semantics, and the latest commit adds a test asserting each batched query's tokens equal its original `Query()`/`OrgQueries()` output, so no silent-omission risk was found.
+- Result correctness: independent aliases preserve per-rule semantics, and a test asserts each batched query's tokens equal its original `Query()`/`OrgQueries()` output, so no silent-omission risk was found.
 
 ## Verdict
 

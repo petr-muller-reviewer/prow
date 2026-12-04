@@ -31,39 +31,36 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>Process cherry-pick commands in PR reviews</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1077">kubernetes-sigs/prow#1077</a> · base <code>main</code> · head_sha <code>e065fe36e4ed</code> · reviewed_at <code>2026-11-29T23:27:18Z</code></div>
-<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-amber">gate: hold</span></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1077">kubernetes-sigs/prow#1077</a> · base <code>main</code> · head_sha <code>e065fe36e4ed</code> · reviewed_at <code>2026-12-03T17:48:29Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1077
 title: &quot;Process cherry-pick commands in PR reviews&quot;
 head_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
 base: main
-reviewed_at: 2026-11-29T23:27:18Z
+reviewed_at: 2026-12-03T17:48:29Z
 verdict: approve
 gate:
-  decision: hold
-  gated_at: 2026-11-30T00:00:10Z
+  decision: merge
+  gated_at: 2026-12-03T17:48:29Z
   gated_head_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
   reviewed_head_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
 refresh_log:
   - at: 2026-11-29T23:27:18Z
     old_sha: 32418fa5ac8feb3d592ca4f8084cf10cf3bff98c
     new_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
-    summary: &quot;Incorporate e065fe36e (live handler simplification + pending-review fixture) and the follow-up discussion on the kueue plugins.yaml step.&quot;</code></pre></details>
+    summary: &quot;Incorporate e065fe36e (live handler simplification + pending-review fixture) and the follow-up discussion on the kueue plugins.yaml step.&quot;
+  - at: 2026-12-03T17:48:29Z
+    old_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
+    new_sha: e065fe36e4ed8f54ca8881a622c05d7e34a83f48
+    summary: &quot;No code change; only a /cc @mimowo bringing the Kueue maintainer into the deployment follow-up discussion.&quot;</code></pre></details>
 <h2>Gate</h2>
-<p><strong>hold</strong> — two unaddressed should-fix items plus one policy question; no backward-incompatible changes.</p>
-<p>Re-gated at <code>e065fe36e</code> with no commits since the previous gate (<code>OLD_SHA == NEW_SHA</code>) and no new substantive PR feedback. Both of @ivnovakov's inline comments are addressed in <code>e065fe36e</code>, and the discussion added only an agreement to file a follow-up for the kueue <code>plugins.yaml</code> step. The gating items are unchanged from the review.</p>
-<p>Gating list:</p>
-<ol>
-<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L483-L486">cmd/external-plugins/cherrypicker/server.go:483-486</a></code> (REVIEW.md, should-fix) — a <code>ListReviews</code> failure still aborts the whole merge replay at <code>e065fe36e</code>, so a rate-limit blip drops comment- and label-based requests. Make review listing best-effort.
-</li>
-<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/site/content/en/docs/components/external-plugins/cherrypicker.md#L34-L43">site/content/en/docs/components/external-plugins/cherrypicker.md:34-43</a></code> (REVIEW.md, should-fix) — the example still points at <code>cherrypick</code> / <code>http://cherrypick</code>; existing deployments use <code>cherrypicker</code> / <code>http://cherrypicker</code>.
-</li>
-<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L198-L205">cmd/external-plugins/cherrypicker/server.go:198-205</a></code>, <code>:487-491</code> (REVIEW.md, question) — dismissed reviews still supply commands at merge; confirm the policy or exclude <code>DISMISSED</code>.
-</li></ol>
-<p>Merge risk: no exported Go API (the plugin is <code>package main</code>), no CRD/proto, no config-schema or flag changes; existing <code>plugins.yaml</code> parses and older binaries debug-skip the new event type, so rollback is safe. Behavioral: merge-time review replay activates on the image bump alone for every repo already subscribed to <code>pull_request</code>; the release note says reviews are recognized but not that replay activates without a config change. Cost: one extra paginated <code>ListReviews</code> call per merged PR. The kueue plugin subscription lives in kubernetes/test-infra and is outside this diff; a follow-up issue is promised but not yet filed.</p>
+<p><strong>merge</strong> — all prior gating items are resolved or explicitly dispositioned; no unacceptable merge risk.</p>
+<p>Re-gated at <code>e065fe36e</code> after walking the findings with the maintainer on 2026-12-03. The <code>ListReviews</code> hard failure matches the existing one-shot replay contract (<code>ListIssueComments</code> and <code>GetIssueLabels</code> already behave this way) and is recorded as a robustness follow-up, not a gate. The docs snippet is illustrative, not a deployment reference, so it is dropped. The dismissed-review policy is confirmed intentional: review bodies are treated as comment content, and dismissal concerns the code findings/approval, not the command.</p>
+<p>Gating list: none.</p>
+<p>Merge risk: no exported Go API (the plugin is <code>package main</code>), no CRD/proto, no config-schema or flag changes; existing <code>plugins.yaml</code> parses and older binaries debug-skip <code>pull_request_review</code>, so rollback is safe. Behavioral: merge-time review replay activates on the image bump alone for every repo already subscribed to <code>pull_request</code>; worth calling out in the release note. Cost: one extra paginated <code>ListReviews</code> call per merged PR. The kueue subscription lives in kubernetes/test-infra, outside this diff; a follow-up issue is promised.</p>
 <h2>Verdict</h2>
-<p>Solid, well-tested implementation; I would merge once the two should-fix items are handled and the dismissal policy is confirmed.</p>
-<p>The live path reuses <code>handleIssueComment</code> end to end, so authorization, acknowledgement, base-branch rejection, closed-unmerged rejection and immediate processing on merged PRs all match conversation comments. Merge replay folds review bodies into the existing comment pipeline and sorts the combined stream by timestamp, which is the right shape. The remaining items are operational robustness (review-listing failures), a wrong operator example, and one deliberate policy choice that deserves an explicit yes.</p>
+<p>Solid, well-tested implementation; merge. The dismissed-review policy is confirmed intentional, and the remaining items are follow-up cleanups.</p>
+<p>The live path reuses <code>handleIssueComment</code> end to end, so authorization, acknowledgement, base-branch rejection, closed-unmerged rejection and immediate processing on merged PRs all match conversation comments. Merge replay folds review bodies into the existing comment pipeline and sorts the combined stream by timestamp, which is the right shape. The remaining items are follow-up cleanups: replay robustness, single-pass replay, test rigor, the synthetic-event contract, the parser guard, and the live/replay race.</p>
 <h2>What this PR does</h2>
 <ul>
 <li>Handles <code>pull_request_review</code> <code>submitted</code> events by converting the review body into a synthetic issue comment and delegating to the existing handler; <code>pending</code> reviews and <code>edited</code>/<code>dismissed</code> actions are ignored live.
@@ -83,39 +80,30 @@ refresh_log:
 <li><code>TestCherryPickPRV2</code> now creates the <code>pending</code> branch in its fixture, so bypassing the replay filter fails with 10 PRs instead of passing silently.
 </li>
 <li>@ivnovakov gave <code>/lgtm</code> (2026-11-24) and noted the kueue <code>plugins.yaml</code> step needs a follow-up issue after #1076 closes; @vladikkuzn agreed it should be filed separately.
+</li>
+<li>No code change since then; @vladikkuzn <code>/cc</code>ed @mimowo (2026-12-03) on the same deployment follow-up. The findings were dispositioned with the maintainer on 2026-12-03; see Gate.
 </li></ul>
 <h2>Findings</h2>
-<h3><span class="tag c-amber">should-fix</span><code>ListReviews</code> failure drops the entire merge replay</h3>
+<h3><span class="tag c-gray">nit</span><code>ListReviews</code> failure drops the entire merge replay</h3>
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L483-L486">cmd/external-plugins/cherrypicker/server.go:483-486</a></code>
 </li>
 <li>concern: a 403/secondary rate limit or transient 5xx now aborts replay for that merged PR, so comment- and label-initiated cherry-picks that worked before are lost with no retry (hook has already acked the delivery). Make review listing best-effort: log a warning and continue with the comments and labels already fetched; update <code>TestReviewListingError</code> accordingly.
+</li>
+<li>disposition: follow-up, not gating — consistent with the existing one-shot replay contract (<code>ListIssueComments</code>, <code>GetIssueLabels</code>); make the at-close handler tolerant of listing failures and surface them in a separate change.
 </li>
 <li>excerpt:<pre><code>reviews, err := s.ghc.ListReviews(org, repo, num)
 if err != nil {
     return log, fmt.Errorf(&quot;failed to list reviews: %w&quot;, err)
 }</code></pre>
 </li></ul>
-<h3><span class="tag c-amber">should-fix</span>Docs example targets a service that does not exist</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/site/content/en/docs/components/external-plugins/cherrypicker.md#L34-L43">site/content/en/docs/components/external-plugins/cherrypicker.md:34-43</a></code>
-</li>
-<li>concern: the example uses <code>name: cherrypick</code> / <code>endpoint: http://cherrypick</code>, while the subscriptions this note is aimed at (kueue, kjob, jobset, kernel-module-management) use <code>name: cherrypicker</code> / <code>endpoint: http://cherrypicker</code>. Copied into an existing entry, it registers a second plugin pointing at a service that does not exist. Use the real name/endpoint (or drop <code>endpoint</code>, which defaults to <code>http://{{name}}</code>) and note that <code>events: []</code> already receives all event types.
-</li>
-<li>excerpt:<pre><code>external_plugins:
-  org/repo:
-  - name: cherrypick
-    endpoint: http://cherrypick
-    events:
-    - issue_comment
-    - pull_request
-    - pull_request_review</code></pre>
-</li></ul>
 <h3><span class="tag c-gray">nit</span>Replay parses every body twice, and the authorization rule lives only in the second pass</h3>
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L506-L558">cmd/external-plugins/cherrypicker/server.go:506-558</a></code>
 </li>
 <li>concern: the first pass builds <code>requesterToComments</code> before membership filtering; the second pass re-parses every body and uses requester presence as the authorization check. Any future eligibility rule ("ignore bot users", dedup by comment ID) must be duplicated in both loops or the maps silently diverge. Reusing the parsed commands or collapsing to one post-authorization pass would make the invariant structural.
+</li>
+<li>disposition: follow-up.
 </li>
 <li>excerpt:<pre><code>// first look for our special comments
 for _, comment := range comments {
@@ -133,6 +121,8 @@ for _, comment := range comments {
 </li>
 <li>concern: the added <code>cherrypick/release-1.14</code> label can take over that branch's requester, so the response link for <code>release-1.14</code> is nondeterministic; the joined-comment check still passes because <code>release-1.16</code>'s response contains the review URL. Assert the response per branch instead of searching the concatenated blob.
 </li>
+<li>disposition: follow-up at best — test rigor, not a product risk.
+</li>
 <li>excerpt:<pre><code>if !strings.Contains(strings.Join(ghc.comments, &quot;\n&quot;), &quot;https://example.com/review/1&quot;) {
     t.Error(&quot;merge replay response missing review permalink&quot;)
 }</code></pre>
@@ -142,6 +132,8 @@ for _, comment := range comments {
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L214-L220">cmd/external-plugins/cherrypicker/server.go:214-220</a></code>
 </li>
 <li>concern: <code>handleReview</code> fabricates an <code>IssueCommentEvent</code> with <code>PullRequest: &amp;struct{}{}</code>, <code>Action: created</code>, and a comment with no ID, silently depending on <code>handleIssueComment</code>'s exact early validation and on <code>FormatICResponse</code> using only <code>Body</code>/<code>HTMLURL</code>/<code>User</code>. A short comment naming the synthetic fields would prevent drift (e.g. future comment-ID-based dedup would collapse every review to ID 0).
+</li>
+<li>disposition: follow-up.
 </li>
 <li>excerpt:<pre><code>return s.handleIssueComment(log, github.IssueCommentEvent{
     Action:  github.IssueCommentActionCreated,
@@ -156,18 +148,11 @@ for _, comment := range comments {
 </li>
 <li>concern: a body ending in <code>/cherrypick   </code> matches the regex with <code>match[1] == &quot; &quot;</code>, so <code>strings.Fields</code> returns an empty slice and <code>targetBranches[0]</code> panics; the handler runs in a goroutine with no recover, so it takes the process down. This is pre-existing for comments, but the PR adds review bodies as another way in; a <code>if len(targetBranches) == 0 { continue }</code> guard is a cheap follow-up.
 </li>
+<li>disposition: follow-up — pre-existing, out of this diff's scope.
+</li>
 <li>excerpt:<pre><code>for _, match := range cherryPickRe.FindAllStringSubmatch(comment.Body, -1) {
     targetBranches := strings.Fields(match[1])
     targetBranch := targetBranches[0]</code></pre>
-</li></ul>
-<h3><span class="tag c-blue">question</span>Should dismissed reviews still supply commands at merge?</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L198-L205">cmd/external-plugins/cherrypicker/server.go:198-205</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L487-L491">cmd/external-plugins/cherrypicker/server.go:487-491</a></code>
-</li>
-<li>concern: <code>submittedReview</code> counts <code>DISMISSED</code> for replay, but dismissal freezes the review body, so a <code>/cherrypick</code> in a dismissed review cannot be edited away and fires at merge. Prow's generic-comment mapping treats dismissal as deletion (<code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/pkg/github/types.go#L1363">pkg/github/types.go:1363</a></code>), and a deleted issue comment is naturally absent from replay. The linked issue proposes this policy but explicitly asks for maintainer input; confirm it, or exclude <code>DISMISSED</code>.
-</li>
-<li>excerpt:<pre><code>case github.ReviewStateApproved, github.ReviewStateChangesRequested, github.ReviewStateCommented, github.ReviewStateDismissed:
-    return true</code></pre>
 </li></ul>
 <h3><span class="tag c-blue">question</span>Live handling can race merge replay</h3>
 <ul>
@@ -175,12 +160,30 @@ for _, comment := range comments {
 </li>
 <li>concern: if a submitted review is processed after the PR has merged (approval immediately followed by an auto-merge), <code>handleIssueComment</code> sees a merged PR and creates the cherry-pick, then replay re-attempts the same review/branch and posts a redundant "already cherry picked" or "pull request could not be created" response. The per-target lock prevents a duplicate PR, and issue comments share the race, but approvals are the typical merge trigger. Consider letting replay own pre-merge requests (would need <code>merged_at</code>, not currently parsed) or accept the duplicate response.
 </li>
+<li>disposition: follow-up (known race; the per-target lock and branch-exists check keep it to a redundant response).
+</li>
 <li>excerpt:<pre><code>func (s *Server) handleReview(log logrus.FieldLogger, event github.ReviewEvent) (logrus.FieldLogger, error) {
     if event.Action != github.ReviewActionSubmitted || !submittedReview(event.Review) || strings.EqualFold(string(event.Review.State), string(github.ReviewStateDismissed)) {
         return log, nil
     }</code></pre>
 </li></ul>
 <h2>Resolved</h2>
+<h3><span class="tag c-amber">should-fix</span>Docs example targets a nonexistent plugin service</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/site/content/en/docs/components/external-plugins/cherrypicker.md#L34-L43">site/content/en/docs/components/external-plugins/cherrypicker.md:34-43</a></code>
+</li>
+<li>concern: the snippet used <code>name: cherrypick</code> / <code>endpoint: http://cherrypick</code>, unlike the real deployments.
+</li>
+<li>disposition: dropped after discussion — the snippet is illustrative, the page does not document a concrete deployment, and the repo's plugin index uses <code>cherrypick</code> too.
+</li></ul>
+<h3><span class="tag c-blue">question</span>Should dismissed reviews still supply commands at merge?</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L198-L205">cmd/external-plugins/cherrypicker/server.go:198-205</a></code>, <code>:487-491</code>
+</li>
+<li>concern: dismissed reviews keep their commands at merge, unlike deleted issue comments.
+</li>
+<li>disposition: confirmed intentional on 2026-12-03 — review bodies are treated as comment content; dismissal concerns the code findings/approval, not the command. The docs already state this.
+</li></ul>
 <h3><span class="tag c-gray">nit</span>One helper encoded two eligibility policies</h3>
 <ul>
 <li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L198-L213">cmd/external-plugins/cherrypicker/server.go:198-213</a></code>
@@ -214,5 +217,82 @@ for _, comment := range comments {
 <li><code>ListReviews</code> adds one paginated API call to every merged PR, even in repos that never put commands in reviews. Probably fine through ghproxy, but worth a deliberate yes.
 </li>
 <li>The kueue <code>pull_request_review</code> subscription lives in kubernetes/test-infra and is untracked once #1076 closes; @ivnovakov agreed to file a follow-up issue — make sure that lands, for every existing cherrypicker entry and not just kueue.
+</li></ul>
+<h2>Followups</h2>
+<p>Tally: 5 accepted (4 deliver, 1 probe), 2 skipped (test-infra subscription config, synthetic-event comment).</p>
+<h3>deferred-review: Make merge replay tolerant of listing failures</h3>
+<ul>
+<li>mode: deliver
+</li>
+<li>necessity: should
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L478-L529">cmd/external-plugins/cherrypicker/server.go:478-529</a></code>
+<pre><code>In kubernetes-sigs/prow, as post-merge followup to PR #1077 &quot;Process cherry-pick commands in PR reviews&quot; (head e065fe36e; apply against main once merged).
+
+Task: make the merge-time replay in cmd/external-plugins/cherrypicker/server.go (handlePullRequestClosed) tolerant of partial listing failures. ListReviews and GetIssueLabels failures should be logged as warnings and replay should continue with the comments/PR body already fetched; ListIssueComments may stay fatal (or degrade explicitly to labels-only) - document the choice. Ensure the returned/logged error names the source that failed.
+
+Acceptance criteria: a test where ListReviews fails still creates cherry-picks requested by comments/PR body; TestReviewListingError is updated to match the new contract; go test -p 1 ./cmd/external-plugins/cherrypicker/... and go vet pass; gofmt is clean.
+
+Scope guard: no retries, backoff, metrics, or config flags; don&#x27;t change which requests are eligible or the response format.</code></pre>
+</li></ul>
+<h3>safety: Guard parseComment against empty target lists</h3>
+<ul>
+<li>mode: deliver
+</li>
+<li>necessity: should
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L351-L365">cmd/external-plugins/cherrypicker/server.go:351-365</a></code>
+<pre><code>In kubernetes-sigs/prow, as post-merge followup to PR #1077 &quot;Process cherry-pick commands in PR reviews&quot; (head e065fe36e; apply against main once merged).
+
+Task: harden parseComment in cmd/external-plugins/cherrypicker/server.go. Add an empty-slice guard after strings.Fields (if len(targetBranches) == 0 { continue }). Tighten cherryPickRe so the whitespace run cannot cross a newline (use [ \t]+ instead of \s+), so a bare /cherrypick line cannot consume the next line as its branch list.
+
+Acceptance criteria: regression tests for (a) a body ending in &quot;/cherrypick   &quot; - no panic and no command; (b) &quot;/cherrypick&quot; alone followed by a blank line and text - no command parsed from the text; valid &quot;/cherrypick release-1&quot; parsing unchanged; full package tests pass.
+
+Scope guard: don&#x27;t redesign command parsing or add new syntax; no behavior change for well-formed commands.</code></pre>
+</li></ul>
+<h3>tech-debt: Collapse replay into one authorization-aware pass, key chains per requester</h3>
+<ul>
+<li>mode: deliver
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L506-L558">cmd/external-plugins/cherrypicker/server.go:506-558</a></code>
+<pre><code>In kubernetes-sigs/prow, as post-merge followup to PR #1077 &quot;Process cherry-pick commands in PR reviews&quot; (head e065fe36e; apply against main once merged).
+
+Task: rework the merge replay in handlePullRequestClosed to parse each body once, store requester -&gt; commands, apply the membership filter, then build requesterToComments and the chain map from that filtered set. Key chains by (requester, target) so one user&#x27;s chain cannot attach to another user&#x27;s request for the same branch; when a branch is handled by a requester, use that requester&#x27;s latest non-empty chain. Preserve: the latest request per user supplies the response permalink; a later empty review/chain does not cancel an earlier command.
+
+Acceptance criteria: existing replay tests pass unchanged; add a test where two authorized users request the same target with different chains - the cherry-pick uses the chain of the requester whose request supplied the permalink; keep the unauthorized-chain test green.
+
+Scope guard: don&#x27;t change which reviews/comments are eligible, authorization rules, dispatch order, or the response/PR body formats.</code></pre>
+</li></ul>
+<h3>race: Guard live review processing against merge replay</h3>
+<ul>
+<li>mode: deliver
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server.go#L211-L221">cmd/external-plugins/cherrypicker/server.go:211-221</a></code>
+<pre><code>In kubernetes-sigs/prow, as post-merge followup to PR #1077 &quot;Process cherry-pick commands in PR reviews&quot; (head e065fe36e; apply against main once merged).
+
+Task: stop a submitted review from being processed twice when its webhook lands after the merge. Add merged_at to github.PullRequest (pkg/github/types.go, JSON merged_at) or fetch it, and in handleReview skip live processing when the PR is already merged and review.SubmittedAt &lt;= merge time, letting handlePullRequestClosed replay own it. Keep live processing when the review was submitted after the merge.
+
+Acceptance criteria: tests for (a) merged PR + review submitted before merge - no live cherry-pick, replay handles it; (b) merged PR + review submitted after merge - live cherry-pick; (c) open PR unchanged. Package tests pass.
+
+Scope guard: don&#x27;t build a general webhook-idempotency layer; don&#x27;t change comment handling. If replay visibility cannot be guaranteed, report that and prefer the current behavior over silently dropping commands.</code></pre>
+</li></ul>
+<h3>tests: Probe merge-replay response attribution</h3>
+<ul>
+<li>mode: probe
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/e065fe36e4ed8f54ca8881a622c05d7e34a83f48/cmd/external-plugins/cherrypicker/server_test.go#L661">cmd/external-plugins/cherrypicker/server_test.go:661</a></code>, <code>:817</code>
+<pre><code>In kubernetes-sigs/prow, as post-merge followup to PR #1077 &quot;Process cherry-pick commands in PR reviews&quot; (head e065fe36e; apply against main once merged).
+
+Task: write throwaway tests around merge-replay response attribution in cmd/external-plugins/cherrypicker/server_test.go: same target branch requested by (i) a label and a review from different users, (ii) a comment and a review from the same user, (iii) two authorized users with different chains. Assert which requester and which permalink win in each case. Run them and classify each failure as a real implementation bug or a wrong expectation.
+
+Acceptance criteria: all three cases exercised; every failure classified with evidence; if a real bug exists, apply only the minimal fix and report the failing case; if none, make no file changes. Delete the probe tests before finishing.
+
+Scope guard: no style, test-harness, or unrelated fixes; the deliverable is a bug fix, never the tests.</code></pre>
 </li></ul>
 </main></body></html>

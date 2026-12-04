@@ -31,87 +31,90 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>config: preserve single-file job configuration settings</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1059">kubernetes-sigs/prow#1059</a> · base <code>main</code> · head_sha <code>6052db28fe81</code> · reviewed_at <code>2026-11-07T22:51:39Z</code></div>
-<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-amber">gate: hold</span></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1059">kubernetes-sigs/prow#1059</a> · base <code>main</code> · head_sha <code>9630c8eb126b</code> · reviewed_at <code>2026-12-04T13:57:47Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1059
 title: &quot;config: preserve single-file job configuration settings&quot;
-head_sha: 6052db28fe8167c7617ba2c82a4defa18bb948e3
+head_sha: 9630c8eb126bd1b49bca0bf0380d88e2356a626e
 base: main
-reviewed_at: 2026-11-07T22:51:39Z
-verdict: request-changes
-gate:
-  decision: hold
-  gated_at: 2026-11-07T22:52:59Z
-  gated_head_sha: 6052db28fe8167c7617ba2c82a4defa18bb948e3
-  reviewed_head_sha: 6052db28fe8167c7617ba2c82a4defa18bb948e3</code></pre></details>
-<h2>Gate</h2>
-<p><strong>hold</strong> — the single-file fix works, but it drops duplicate-preset validation for one-file configs and multi-file configs still ignore the same fields.</p>
-<p>The PR head is unchanged since the review (<code>6052db2</code>), no reviewer feedback has been posted, and neither <code>REVIEW.md</code> finding is addressed. The change is a net improvement for <code>decorate_all_jobs</code> and <code>prow_ignored</code> on single-file loads, but it is not safe to merge as-is because it silently accepts duplicate preset <code>label:value</code> pairs that the base commit rejects.</p>
-<p>Gating items:</p>
-<ul>
-<li><code>pkg/config/config.go:1841-1850</code> (<code>REVIEW.md</code>, should-fix): skipping <code>mergeJobConfigs</code> for the first file removes the only duplicate-preset validation; single-file configs that previously failed now load. Fix by merging as before and copying <code>DecorateAllJobs</code>/<code>ProwIgnored</code> from <code>subConfig</code> when <code>r.count == 0</code>.
-</li>
-<li><code>pkg/config/config.go:2085-2090</code> (<code>REVIEW.md</code>, question): multi-file configs still discard both fields from every file; confirm intended scope or carry the first file's values forward.
-</li></ul>
-<p>Merge risk:</p>
-<ul>
-<li>Behavioral: single-file deployments that set <code>decorate_all_jobs: true</code> or <code>prow_ignored</code> will now have those values honored instead of dropped — the intended bugfix, but it changes decoration for every job in such configs. Blast radius is limited to single-file job config deployments; release-note it.
-</li>
-<li>No exported API, config-schema, or flag changes; the <code>ReadJobConfigs</code> signature is unchanged.
-</li></ul>
+reviewed_at: 2026-12-04T13:57:47Z
+verdict: approve
+refresh_log:
+  - at: 2026-12-04T13:57:47Z
+    old_sha: 6052db28fe8167c7617ba2c82a4defa18bb948e3
+    new_sha: 9630c8eb126bd1b49bca0bf0380d88e2356a626e
+    note: &quot;Reviewed the force-pushed replacement commit; both prior findings resolved; no activity after the re-review.&quot;</code></pre></details>
 <h2>Verdict</h2>
-<p>Request changes: the single-file case is fixed, but it also silently disables duplicate-preset validation for one-file job configs.</p>
-<p><code>readFile</code> now skips <code>mergeJobConfigs</code> entirely when the file is the first (or only) one. That restores <code>DecorateAllJobs</code> and <code>ProwIgnored</code>, but <code>mergeJobConfigs</code> is also the only place that rejects two presets sharing a <code>label:value</code> pair, so a single-file config with duplicate presets that was rejected before now loads. Keeping the merge and carrying the two fields over from the first file fixes the reported bug without losing the validation.</p>
+<p>Approve. The reworked patch fixes both prior findings and is covered by full-load tests; the remaining points are a backward-compatibility question about the new <code>prow_ignored</code> conflict error and a stale PR description.</p>
+<p><code>readFile</code> now merges every file, so <code>decorate_all_jobs</code>/<code>prow_ignored</code> survive multi-file loads and duplicate presets are validated again. <code>mergeJobConfigs</code> makes the merge rule explicit: decoration is enabled if any input enables it, identical <code>prow_ignored</code> values are accepted, and disagreement fails the load. That last rule is the only change that can make a previously-loading config fail, so it should be confirmed and release-noted.</p>
 <h2>What this PR does</h2>
 <ul>
-<li>Fixes <code>ReadJobConfigs</code> dropping file-level <code>decorate_all_jobs</code> and <code>prow_ignored</code> when the job config resolves to exactly one file.
+<li>Makes <code>jobConfigReader.readFile</code> always merge each parsed file into the accumulated <code>JobConfig</code> instead of assigning the first file directly.
 </li>
-<li>Changes <code>jobConfigReader.readFile</code> to assign the first parsed <code>JobConfig</code> directly and call <code>mergeJobConfigs</code> only for subsequent files.
+<li>Teaches <code>mergeJobConfigs</code> to OR <code>DecorateAllJobs</code> and to carry <code>ProwIgnored</code> when one side is unset or both are byte-identical, returning an error when they differ.
 </li>
-<li>Extends <code>TestReadJobConfigsFileAndDirectory</code> to assert both fields, adding an empty-directory-plus-file case that reproduces the regression.
+<li>Extends <code>mergeJobConfig</code> so both fields reach the final <code>Config</code> after the prow-config/job-config merge.
+</li>
+<li>Adds <code>TestLoadJobConfigSettings</code>, which drives <code>Load</code>/<code>LoadStrict</code> end to end and asserts actual <code>Decorate</code>/<code>DecorationConfig</code> results, plus <code>ReadJobConfigs</code> ordering and conflict cases.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>The PR was force-pushed from <code>6052db2</code> to <code>9630c8e</code>, replacing the conditional merge with a rule that always merges and combines the two global fields.
+</li>
+<li>Both prior findings are resolved; see <code>Resolved</code>.
+</li>
+<li>No commits, comments, or reviews were added after the re-review at <code>9630c8e</code>.
 </li></ul>
 <h2>Findings</h2>
-<h3><span class="tag c-amber">should-fix</span>Duplicate-preset validation is skipped for single-file configs</h3>
+<h3><span class="tag c-blue">question</span>Conflicting <code>prow_ignored</code> values now fail the whole load</h3>
 <ul>
-<li>where: <code>pkg/config/config.go:1841-1850</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2116-L2126">pkg/config/config.go:2116-2126</a></code>
 </li>
-<li>concern: <code>mergeJobConfigs</code> contains the only duplicate-preset <code>label:value</code> check in the tree. By not calling it for the first file, a config that resolves to a single file no longer rejects presets that collide, while the same file still fails once any second file exists. On the base commit both a bare file and a directory containing one file return <code>duplicated preset &#x27;label:value&#x27; pair : foo:bar</code>; with this change both return <code>nil</code>. Merging as before and then copying <code>DecorateAllJobs</code>/<code>ProwIgnored</code> from <code>subConfig</code> when <code>r.count == 0</code> would keep the validation and still fix the bug.
+<li>concern: Before this change a job config's <code>prow_ignored</code> was dropped, so a deployment with one value in the main Prow config and a different one in a job config file (or different values across job config paths) loaded fine. It will now fail every reload. The behavior is deliberate and tested, and erroring is safer than silently picking one, but it is a new hard failure at an extension point meant for downstream tooling; please confirm it and include it in the release note. If per-source metadata is a real pattern, consider whether the conflict should be limited to values actually consumed, or surfaced as a warning.
 </li>
-<li>excerpt:<pre><code>// Merging into an empty config would discard file-level settings.
-jc := subConfig
-if r.count &gt; 0 {
-    var err error
-    jc, err = mergeJobConfigs(r.jc, subConfig)
-    if err != nil {
-        r.errs = append(r.errs, err)
-        return
-    }
+<li>excerpt:<pre><code>switch {
+case a.ProwIgnored == nil:
+    c.ProwIgnored = b.ProwIgnored
+case b.ProwIgnored == nil:
+    c.ProwIgnored = a.ProwIgnored
+case bytes.Equal(*a.ProwIgnored, *b.ProwIgnored):
+    c.ProwIgnored = a.ProwIgnored
+default:
+    return JobConfig{}, errors.New(&quot;conflicting prow_ignored values in job configs&quot;)
 }</code></pre>
 </li></ul>
-<h3><span class="tag c-blue">question</span>Multi-file configs still silently drop these settings</h3>
+<h3><span class="tag c-gray">nit</span>Conflict error says "job configs" when the main config can be one side</h3>
 <ul>
-<li>where: <code>pkg/config/config.go:2085-2090</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2125">pkg/config/config.go:2125</a></code>
 </li>
-<li>concern: <code>mergeJobConfigs</code> starts from <code>JobConfig{}</code> and copies only presets and the three job lists, so once a second file exists the first file's <code>decorate_all_jobs</code> and <code>prow_ignored</code> are still discarded. I confirmed with two directories: the one setting <code>decorate_all_jobs: true</code> is ignored when another file is also loaded. The commit message says "preserve the first parsed config and merge only subsequent files", but that only holds when exactly one file is loaded. Is multi-file behavior intentionally left as-is (follow-up), or should the first file's values be carried forward and conflicting definitions rejected?
+<li>concern: <code>mergeJobConfig</code> passes the main Prow config as one input, so "conflicting prow_ignored values in job configs" is misleading when the conflict is between the main config and a job config file. Naming the two sources would make the failure easier to act on.
 </li>
-<li>excerpt:<pre><code>func mergeJobConfigs(a, b JobConfig) (JobConfig, error) {
-    // Merge everything.
-    // *** Presets ***
-    c := JobConfig{}
-    c.Presets = append(a.Presets, b.Presets...)</code></pre>
+<li>excerpt:<pre><code>return JobConfig{}, errors.New(&quot;conflicting prow_ignored values in job configs&quot;)</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<ul>
+<li>[should-fix] Duplicate-preset validation skipped for single-file configs — resolved by always calling <code>mergeJobConfigs</code> from <code>readFile</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L1841">pkg/config/config.go:1841</a></code>). Tests cover duplicates within one file and across files.
+</li>
+<li>[question] Multi-file configs silently dropped <code>decorate_all_jobs</code>/<code>prow_ignored</code> — resolved by the OR/byte-equal merge in <code>mergeJobConfigs</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2116-L2126">pkg/config/config.go:2116-2126</a></code>) and propagation in <code>mergeJobConfig</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2057-L2075">pkg/config/config.go:2057-2075</a></code>). Tests cover first/later file and directory ordering.
 </li></ul>
 <h2>Checked</h2>
 <ul>
-<li><code>DecorateAllJobs</code> and <code>ProwIgnored</code> are the only JSON-backed <code>JobConfig</code> fields <code>mergeJobConfigs</code> drops; <code>AllRepos</code> and the <code>ProwYAMLGetter*</code> fields are runtime-only.
+<li><code>mergeJobConfigs</code> has only two callers (<code>readFile</code>, <code>mergeJobConfig</code>); in-repo <code>ProwYAML</code> handling is separate and unaffected.
 </li>
-<li>The new test case fails on the base commit with <code>DecorateAllJobs: false</code> and <code>ProwIgnored: nil</code>, so it does capture the reported regression.
+<li><code>ProwIgnored</code> values parsed from YAML are canonicalized, so byte comparison tolerates key reordering and numeric formatting. Probes confirmed nested key reordering and <code>1</code> vs <code>1.0</code> do not conflict, while <code>1</code> vs <code>&quot;1&quot;</code> does.
 </li>
-<li><code>go test ./pkg/config -count=1</code> passes on the PR head.
+<li>Duplicate-preset detection works again for a bare file and for a directory containing one file.
 </li>
-<li>The new test's empty-directory-plus-file setup exercises the same <code>r.count == 0</code> path as a plain single-file or single-file-directory load.
+<li><code>TestLoadJobConfigSettings</code> asserts real decoration outcomes (<code>Decorate</code>, <code>DecorationConfig</code>) for every periodic, including an opted-out job, and runs in strict mode too.
+</li>
+<li><code>mergeJobConfig</code> leaves the runtime-only fields (<code>AllRepos</code>, <code>ProwYAMLGetter</code>, <code>ProwYAMLGetterWithDefaults</code>) intact; the new test asserts this.
+</li>
+<li><code>go test ./pkg/config -count=1</code> passes; <code>gofmt</code> and <code>git diff --check</code> are clean; no exported API, flag, or config-schema changes.
 </li></ul>
 <h2>Open questions</h2>
 <ul>
-<li>Should a second file that also sets <code>decorate_all_jobs</code> or <code>prow_ignored</code> be an error, be ignored, or override the first? Whatever is chosen should be documented on <code>ReadJobConfigs</code>.
+<li>The PR body still says "Preserve the first parsed config and merge only subsequent files", which describes the previous revision. Please update it to the new rule (decoration ORs across inputs; <code>prow_ignored</code> must agree) and mention the new conflict error.
+</li>
+<li><code>decorate_all_jobs</code> is OR-merged, so one <code>true</code> anywhere enables decoration for all jobs and <code>false</code> cannot override it. That is documented in the function comment; worth stating in the PR body now that it applies across multiple job config paths.
 </li></ul>
 </main></body></html>

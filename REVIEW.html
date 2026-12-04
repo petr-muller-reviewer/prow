@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1099</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump the aws group across 1 directory with 3 updates</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1099">kubernetes-sigs/prow#1099</a> · base <code>main</code> · head_sha <code>d23a2fb09f72</code> · reviewed_at <code>2026-12-04T00:23:02Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve — safe to bump now.</p>
+<p>Dependency-only bump of three direct AWS SDK modules plus two indirect ones, all ~15–16 days old, with no open advisories and no behavior changes on the S3 operations prow actually exercises. <code>go.mod</code>/<code>go.sum</code> stay tidy, the only production consumer (<code>pkg/io/providers</code>) builds and its tests pass, and <code>go.sum</code> churn is confined to exactly the five named modules.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps direct modules <code>aws-sdk-go-v2/config</code> v1.33.19 → v1.33.21, <code>credentials</code> v1.21.1 → v1.21.3, and <code>service/s3</code> v1.114.10 → v1.116.0.
+</li>
+<li>Pulls indirect <code>service/signin</code> v1.13.1 → v1.14.0 and <code>service/sts</code> v1.52.0 → v1.53.0, required by the new <code>config</code>/<code>credentials</code>.
+</li>
+<li>Mirrors <code>config</code>/<code>credentials</code>/<code>signin</code>/<code>sts</code> as indirect bumps in the separate <code>hack/tools</code> module (tooling only, no shipped code).
+</li>
+<li>No project code changes: only <code>go.mod</code>, <code>go.sum</code>, <code>hack/tools/go.mod</code>, <code>hack/tools/go.sum</code>.
+</li></ul>
+<h2>Findings</h2>
+<p>No findings.</p>
+<h2>Checked</h2>
+<ul>
+<li>Classification: dep-only — <code>git diff --stat</code> touches only the four manifest/lockfile files.
+</li>
+<li>Freshness: s3/signin released 2026-11-18, config/credentials/sts 2026-11-19; 15–16 days old on 2026-12-04. All real tags, no pseudo-versions.
+</li>
+<li>OSV: no advisories for any of the five modules at either old or new version.
+</li>
+<li>govulncheck <code>-scan module</code> at base <code>6dceccd02</code> and head <code>d23a2fb09</code>: both exit 0 with the same single pre-existing <code>GO-2023-1901</code> in <code>tektoncd/pipeline</code> v1.16.0 (unrelated, unchanged). No module-level findings on the bumped modules, so no symbol-level scan was needed.
+</li>
+<li>Changelog: <code>config</code> v1.33.20/v1.33.21 and <code>credentials</code> v1.21.2/v1.21.3 are dependency-only releases (only <code>go.mod</code>/<code>go_module_metadata.go</code> differ; <code>logincreds</code> is byte-identical 1.21.1↔1.21.3). <code>s3</code> v1.115.0 adds Object Version ID response headers for multipart ops; v1.116.0 adds replication <code>Not</code> filters and Multi-Region KMS resolution — additive only, no bug/security fixes in range. <code>signin</code> v1.14.0 adds session list/view/revoke APIs; <code>sts</code> v1.53.0 adds <code>GetScopedCredentials</code> — new APIs we do not call.
+</li>
+<li>Usage: <code>config</code>/<code>credentials</code>/<code>s3</code> imported only in <code><a href="https://github.com/kubernetes-sigs/prow/blob/d23a2fb09f72dbe107b31c58f8d20591d4b73260/pkg/io/providers/aws.go#L29-L31">pkg/io/providers/aws.go:29-31</a></code>, used by <code>newS3Client</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d23a2fb09f72dbe107b31c58f8d20591d4b73260/pkg/io/providers/aws.go#L60-L112">pkg/io/providers/aws.go:60-112</a></code>) to build the gocloud <code>s3blob</code> bucket. One production import point, but that bucket backs artifact storage across deck, crier, plank, pod-utils, spyglass and resultstore. Touches credentials/session tokens and TLS (<code>InsecureSkipVerify</code>), so it is a sensitive path — but the changed code is additive and not on the paths we use.
+</li>
+<li><code>signin</code>/<code>sts</code> are indirect and not imported by project code; they arrive via the <code>config</code>/<code>credentials</code> credential chain.
+</li>
+<li><code>go.sum</code> diff contains only the five bumped modules (plus their <code>/go.mod</code> lines) in both modules; core <code>aws-sdk-go-v2</code> v1.48.0 and <code>smithy-go</code> v1.28.9 are unchanged and satisfy the new requirements.
+</li>
+<li><code>go mod tidy -diff</code> clean for the root module and <code>hack/tools</code>.
+</li>
+<li><code>go build ./pkg/io/providers/</code> and <code>go test ./pkg/io/providers/</code> pass.
+</li></ul>
+<h2>Open questions</h2>
+<p>None.</p>
+<h2>Dependency followups</h2>
+<p>No improvement opportunities identified. Changelog ranges examined and why each yielded nothing:</p>
+<ul>
+<li><code>github.com/aws/aws-sdk-go-v2/config</code> v1.33.19 → v1.33.21 — dependency-only releases; only <code>go.mod</code>/<code>go_module_metadata.go</code> changed, no deprecations or new APIs.
+</li>
+<li><code>github.com/aws/aws-sdk-go-v2/credentials</code> v1.21.1 → v1.21.3 — dependency-only; <code>logincreds</code> is byte-identical, so nothing to migrate.
+</li>
+<li><code>github.com/aws/aws-sdk-go-v2/service/s3</code> v1.114.10 → v1.116.0 — adds Object Version ID response headers (v1.115.0) and replication <code>Not</code> filters / Multi-Region KMS resolution (v1.116.0); we reach S3 only through <code>s3.NewFromConfig</code> + gocloud <code>s3blob</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/d23a2fb09f72dbe107b31c58f8d20591d4b73260/pkg/io/providers/aws.go#L60-L112">pkg/io/providers/aws.go:60-112</a></code>), which surfaces none of these.
+</li>
+<li><code>github.com/aws/aws-sdk-go-v2/service/signin</code> v1.13.1 → v1.14.0 — adds sign-in session list/view/revoke APIs; <code>signin</code> is indirect and not imported by project code.
+</li>
+<li><code>github.com/aws/aws-sdk-go-v2/service/sts</code> v1.52.0 → v1.53.0 — adds <code>GetScopedCredentials</code> and deprecates <code>PackedPolicySize</code> in favor of <code>SessionTokenUtilization</code>; <code>sts</code> is indirect, not imported, and neither the <code>config</code>/<code>credentials</code> source nor our code reads <code>PackedPolicySize</code> (only doc comments in <code>stscreds</code>).
+</li>
+<li><code>hack/tools</code> mirrors <code>config</code>/<code>credentials</code>/<code>signin</code>/<code>sts</code> as indirect tooling deps; same conclusion, no shipped code affected.
+</li></ul>
+<p>No regressions or breaking changes land on our call sites, so there are no <code>regression</code> candidates either.</p>
+</main></body></html>

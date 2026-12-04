@@ -1,233 +1,162 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Triage: prow#912</title>
-<style>
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    line-height: 1.6;
-    color: #1a1a1a;
-    background: #fff;
-    margin: 0;
-    padding: 2rem 1rem;
-  }
-  main {
-    max-width: 860px;
-    margin: 0 auto;
-  }
-  code, pre {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.92em;
-  }
-  pre {
-    background: #f5f5f7;
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    padding: 0.8rem 1rem;
-    overflow-x: auto;
-  }
-  code {
-    background: #f0f0f2;
-    padding: 0.1em 0.35em;
-    border-radius: 3px;
-  }
-  pre code {
-    background: none;
-    padding: 0;
-  }
-  header {
-    border-bottom: 2px solid #222;
-    padding-bottom: 1rem;
-    margin-bottom: 1.5rem;
-  }
-  header dl {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
-    margin: 0.5rem 0;
-  }
-  header dt { font-weight: 600; color: #555; }
-  header dd { margin: 0; }
-  .verdict {
-    background: #eef7ee;
-    border-left: 4px solid #2e7d32;
-    padding: 0.75rem 1rem;
-    border-radius: 4px;
-    margin-bottom: 2rem;
-  }
-  .verdict .headline {
-    font-weight: 700;
-    font-size: 1.1rem;
-  }
-  h2 {
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 0.3rem;
-    margin-top: 2.5rem;
-  }
-  h3 { margin-top: 1.5rem; }
-  .finding {
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    padding: 0.9rem 1.1rem;
-    margin-bottom: 1rem;
-  }
-  .tag {
-    display: inline-block;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 0.15em 0.5em;
-    border-radius: 4px;
-    margin-right: 0.5rem;
-    color: #fff;
-    background: #555;
-  }
-  .tag.reproducibility { background: #6a4fbf; }
-  .tag.cause { background: #b3541e; }
-  .tag.related-code { background: #1565c0; }
-  .tag.related-issue { background: #2e7d32; }
-  .tag.related-pr { background: #00796b; }
-  ul { padding-left: 1.4rem; }
-  a { color: #1565c0; }
-</style>
-</head>
-<body>
-<main>
-
-<header>
-  <h1>Triage: kubernetes-sigs/prow#912</h1>
-  <dl>
-    <dt>Title</dt><dd>tide fails to merge stacked PRs that use github's new stacked PR system</dd>
-    <dt>Issue</dt><dd><a href="https://github.com/kubernetes-sigs/prow/issues/912">kubernetes-sigs/prow#912</a></dd>
-    <dt>State</dt><dd>open</dd>
-    <dt>Labels</dt><dd>(none)</dd>
-    <dt>Main SHA</dt><dd><code>88f56c0e89c868ec4e6bf0305fe23c7efa984ae7</code></dd>
-    <dt>Triaged at</dt><dd>2026-09-01T15:18:31Z</dd>
-    <dt>Verdict</dt><dd><strong>accepted</strong></dd>
-  </dl>
-</header>
-
-<div class="verdict">
-  <div class="headline">Bottom line: accepted — legitimate, large (Level 3) architectural gap in Tide.</div>
-  <p>Tide has no concept of a GitHub "stacked PR" as a unit: its search-based discovery, its per-branch subpool partitioning, and its one-call-per-PR synchronous merge logic all independently break when applied to stacked PRs. The maintainer's own comment already scopes the three root causes correctly. This needs a design doc before implementation — not a quick patch.</p>
-</div>
-
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#912</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>tide fails to merge stacked PRs that use github's new stacked PR system</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/912">kubernetes-sigs/prow#912</a> · main_sha <code>0e0c9f8c6ecf</code> · state <code>open</code> · triaged_at <code>2026-12-04T13:08:55Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#912
+title: &quot;tide fails to merge stacked PRs that use github&#x27;s new stacked PR system&quot;
+state: open
+labels:
+main_sha: 0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a
+triaged_at: 2026-12-04T13:08:55Z
+verdict: accepted</code></pre></details>
+<h2>Verdict</h2>
+<p><code>accepted</code> — a confirmed bug in Tide's interaction with GitHub stacked PRs, with three independent root causes in discovery, pooling and merging. Not <code>ready-for-agent</code>: the fix needs a maintainer decision on stack semantics (does Tide merge a whole stack on one member?) before code is written; a usable downstream reference implementation exists for the merge half.</p>
 <h2>What the issue reports</h2>
 <ul>
-  <li>Tide fails to merge a PR that is part of GitHub's newer "stacked PR" feature.</li>
-  <li>GitHub returns: "Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead."</li>
-  <li>A maintainer (Prucek) commented that this isn't a simple API swap: Tide's PR discovery, subpool grouping, and merge call all assume non-stacked, independent PRs.</li>
-  <li>No design work has started; the maintainer stated a design doc is needed before implementation.</li>
-</ul>
-<p>Since previous triage:</p>
+<li>Tide cannot merge a PR that belongs to GitHub's new stacked-PR system: the classic merge endpoint answers 403 "Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead."
+</li>
+<li><code>dobesv</code> (2026-08-31T19:37:47Z) confirmed the API never merges a single member — it merges the stack — which contradicts Tide's one-PR-per-merge-call model.
+</li>
+<li>Real-world scale: <code>PingCAP-QE/ci</code> stack <code>#5256</code> has 21 layers; the bottom PR (<code>#5255</code>) is the only one Tide can see or merge (<code>ti-community-infra/prow#38</code> problem statement, <code>#37</code> links <code>PingCAP-QE/ci#5254</code>).
+</li>
+<li><code>dobesv</code> (2026-12-04T02:31:50Z): "could there be a workaround in the meantime where we could tell tide not to even try to merge stacked pull requests?" — unanswered.
+</li>
+<li>A maintainer scoping comment already splits the work into discovery, pooling and async-merge tracks and asks for a design doc before implementation.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">reproducibility</span>Classic merge endpoint rejects stacked PRs</h3>
 <ul>
-  <li>On 2026-08-31T19:37:47Z, reporter <a href="https://github.com/dobesv">dobesv</a> confirmed that GitHub does not permit merging an individual stacked PR; it merges the stack. This confirms the reported async whole-stack behavior.</li>
-</ul>
-
-<h2>Analysis</h2>
-
-<h3>Reproducibility / observed behavior</h3>
-<p>Any attempt by Tide to merge a PR belonging to a GitHub stacked-PR chain hits the classic merge endpoint's new rejection. No special repro steps beyond having a stacked PR in a Tide-managed repo and letting Tide reach merge time for it.</p>
-
-<h3>Probable cause</h3>
-<p>Tide's data model assumes every PR is independent, identified by a single <code>(org, repo, base-branch)</code> tuple, and mergeable via one synchronous API call. GitHub's stacked-PR feature breaks all three assumptions simultaneously:</p>
+<li>detail: <code>PUT /repos/{org}/{repo}/pulls/{n}/merge</code> returns 403 with <code>{&quot;message&quot;:&quot;Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead.&quot;}</code>. Reproduced by the downstream fork against <code>PingCAP-QE/ci#5254</code> before they wrote their fix; no further repro is needed beyond a stacked PR in a Tide repos.
+</li>
+<li>evidence: issue body; <code>ti-community-infra/prow#37</code> description (403 body quoted); <code>PingCAP-QE/ci#5254</code>.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Discovery misses non-bottom stack members</h3>
 <ul>
-  <li><strong>Discovery</strong>: the GitHub search query is built from <code>IncludedBranches</code>/<code>ExcludedBranches</code>, emitted as <code>base:"&lt;branch&gt;"</code> qualifiers. Only the bottom PR of a stack has <code>base == main</code>/<code>master</code>; PRs above it target synthetic intermediate branches the query never matches &mdash; they are invisible to Tide, not just mis-pooled.</li>
-  <li><strong>Pooling</strong>: PRs are grouped into subpools keyed by <code>org/repo:branch</code>. Even if discovered, each stack member would land in a different subpool (different base branch), so status/blocker/merge logic &mdash; which runs independently per subpool &mdash; can never treat a stack as one unit.</li>
-  <li><strong>Merge semantics</strong>: Tide's merge loop assumes one API call resolves exactly one PR, synchronously. GitHub's async merge endpoint for stacked PRs merges the whole stack up to the given PR in one call and requires polling a job UUID &mdash; a different call/response shape Tide has no support for.</li>
-</ul>
-
-<h3>Related code</h3>
-
-<div class="finding">
-  <span class="tag cause">cause</span> Discovery query construction
-  <p><code>pkg/config/tide.go:596-644</code> (<code>TideQuery.constructQuery</code>), <code>pkg/config/tide.go:657</code> (<code>OrgQueries</code>)</p>
-  <pre><code>for _, b := range tq.ExcludedBranches {
-    queryString = append(queryString, fmt.Sprintf("-base:\"%s\"", b))
-}
-for _, b := range tq.IncludedBranches {
-    queryString = append(queryString, fmt.Sprintf("base:\"%s\"", b))
-}</code></pre>
-</div>
-
-<div class="finding">
-  <span class="tag cause">cause</span> Subpool keying/partitioning
-  <p><code>pkg/tide/tide.go:1902-1920</code> (<code>subpool</code> struct), <code>:1934-1936</code> (<code>poolKey</code>), <code>:1940-1967</code> (<code>dividePool</code>)</p>
-  <pre><code>func poolKey(org, repo, branch string) string {
-    return fmt.Sprintf("%s/%s:%s", org, repo, branch)
-}
-
-func (c *syncController) dividePool(pool map[string]CodeReviewCommon) (map[string]*subpool, error) {
-    sps := make(map[string]*subpool)
-    for _, pr := range pool {
-        org := pr.Org
-        repo := pr.Repo
-        branch := pr.BaseRefName
-        ...
-        fn := poolKey(org, repo, branch)
-        ...
-        sps[fn].prs = append(sps[fn].prs, pr)
-    }
-    ...
-}</code></pre>
-</div>
-
-<div class="finding">
-  <span class="tag cause">cause</span> Synchronous per-PR merge loop
-  <p><code>pkg/tide/github.go:243-297</code> (<code>GitHubProvider.mergePRs</code>), <code>pkg/github/client.go:4236-4247</code> (<code>client.Merge</code>)</p>
-  <pre><code>for i, pr := range prs {
-    ...
-    keepTrying, err := tryMerge(func() error {
-        ghMergeDetails := gi.prepareMergeDetails(commitTemplates, pr, *mergeMethod)
-        return gi.ghc.Merge(sp.org, sp.repo, pr.Number, ghMergeDetails)
-    })
-    ...
-    if err == nil && i+1 < len(prs) {
-        sleep(time.Second * 5)
-    }
-}</code></pre>
-  <p><code>client.Merge</code> issues a single synchronous <code>PUT /repos/{org}/{repo}/pulls/{pr}/merge</code>; no async/job-polling variant exists anywhere in <code>pkg/github</code>.</p>
-</div>
-
-<div class="finding">
-  <span class="tag related-code">related-code</span> No existing stack-awareness
-  <p>Repo-wide search (excluding vendor) for <code>stacked</code>, <code>merge-async</code>, <code>merge_async</code>, <code>MergeAsync</code>, <code>MergeQueue</code> found nothing relevant &mdash; one unrelated comment in <code>pkg/statusreconciler/doc.go:18</code> about GitHub's older native merge-queue feature. This is a greenfield gap.</p>
-</div>
-
-<div class="finding">
-  <span class="tag related-code">related-code</span> Test extension points
-  <p><code>pkg/tide/tide_test.go:933</code> (<code>TestDividePool</code>), <code>:2689</code> (<code>TestFilterSubpool</code>), <code>pkg/tide/github_test.go:182</code> (<code>TestPrepareMergeDetails</code>). None of the existing merge tests assert on the sequence/count of <code>Merge()</code> calls for a subpool.</p>
-</div>
-
-<div class="finding">
-  <span class="tag related-issue">confirmation</span> Reporter confirms whole-stack merge semantics
-  <p>On 2026-08-31T19:37:47Z, issue author <a href="https://github.com/dobesv">dobesv</a> said they expected Tide to merge only the PR targeting the configured branch, but GitHub's API does not allow merging a single stack member. This confirms, rather than changes, the existing finding that Tide needs stack-level merge semantics. <a href="https://github.com/kubernetes-sigs/prow/issues/912#issuecomment-5483512075">Comment</a>.</p>
-</div>
-
-<h2>What I checked</h2>
+<li>detail: Tide's search query is built per org from <code>IncludedBranches</code>/<code>ExcludedBranches</code> as <code>base:&quot;&lt;branch&gt;&quot;</code> / <code>-base:&quot;&lt;branch&gt;&quot;</code> qualifiers. Only the bottom PR of a stack targets <code>main</code>; every layer above targets a synthetic intermediate branch that no query matches, so those PRs are invisible to Tide, not merely mis-pooled.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/config/tide.go#L710-L745">pkg/config/tide.go:710-745</a></code> (<code>constructQuery</code>; <code>-base:</code> at :735, <code>base:</code> at :738), <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/config/tide.go#L657">pkg/config/tide.go:657</a></code> (<code>OrgQueries</code>) at <code>main_sha</code>.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Subpool partitioning splits stack members across pools</h3>
 <ul>
-  <li>Repo-wide grep for <code>stacked</code>, <code>merge-async</code>, <code>merge_async</code>, <code>MergeAsync</code>, <code>MergeQueue</code> &mdash; no existing scaffolding.</li>
-  <li>Confirmed Tide (<code>pkg/tide/</code>, <code>cmd/tide/</code>) is in-scope for this repository.</li>
-  <li>Read the maintainer's (Prucek) scoping comment on the issue, which independently confirms the same three root causes above.</li>
-</ul>
-
-<h2>Recommended next steps</h2>
+<li>detail: PRs are grouped by <code>org/repo:branch</code> into subpools and every status/blocker/merge decision is made per subpool. Even with discovery fixed, each stack layer lands in its own subpool keyed by its intermediate base branch, so Tide has no unit representing the stack.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/tide/tide.go#L1978">pkg/tide/tide.go:1978</a></code> (<code>type subpool struct</code>), <code>:2010</code> (<code>poolKey</code>), <code>:643</code> (<code>dividePool</code> call site) at <code>main_sha</code>.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Merge loop is one-PR-per-call and one stack member poisons the batch</h3>
 <ul>
-  <li>Confirm ownership of a design doc covering discovery, pooling, and async-merge semantics before any implementation starts &mdash; the maintainer explicitly requested this.</li>
-  <li>Verify stability/maturity of GitHub's stacked-PR async merge API before committing to a design.</li>
-  <li>If incremental progress is wanted, scope a narrower stopgap separately (swap in the async merge endpoint only for detected stack members, without fixing discovery/pooling) and label it explicitly as partial.</li>
-  <li>Apply labels <code>area/tide</code>, <code>kind/feature</code>; hold off on <code>good-first-issue</code>/<code>help-wanted</code> until a design exists.</li>
-</ul>
-
+<li>detail: <code>mergePRs</code> walks the batch serially, calling the synchronous <code>Merge()</code> per PR and sleeping 5s between successes "to give GitHub time to recalculate mergeability". The async endpoint (<code>PUT /pulls/{n}/merge-async</code> + job polling) merges the whole stack and returns a job UUID instead of a merge — a different call/response shape Tide has no support for. GitHub evaluates CI for stacked PRs against the <em>base of the stack</em>, not the parent branch, so the layers above also lack the required contexts (see next finding).
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/tide/github.go#L385-L440">pkg/tide/github.go:385-440</a></code> (<code>mergePRs</code>) and <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/github/client.go#L4428">pkg/github/client.go:4428</a></code> (<code>client.Merge</code>) at <code>main_sha</code>.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Merge failures are swallowed at Debug level</h3>
+<ul>
+<li>detail: <code>log.WithError(err).Debug(&quot;Merge failed.&quot;)</code> means a stacked PR is retried on every sync forever with no error log and <code>error=null</code> in tide history, which is why the bug surfaced as "Tide never merges" rather than as a visible 403.
+</li>
+<li>evidence: <code>pkg/tide/github.go</code> inside <code>mergePRs</code> at <code>main_sha</code>; fixed downstream in <code>ti-community-infra/prow#37</code> with a <code>tidemergefailures{org,repo,branch,reason}</code> counter plus a <code>Warn</code> log.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Trigger presubmits filter on the direct base branch</h3>
+<ul>
+<li>detail: GitHub evaluates rules for the whole stack against the stack base, but Prow's trigger plugin passes <code>pr.Base.Ref</code> into <code>CouldRun</code>/<code>FilterPresubmits</code>. A mid-stack PR therefore matches none of the <code>branches: [^main$]</code> jobs and gets zero presubmit contexts until it becomes bottom-most; this is not bypassable, because <code>Presubmit.ShouldRun()</code> calls <code>CouldRun(baseRef)</code> before honouring <code>forced</code>, so <code>/test all</code>, <code>/retest</code> and <code>always_run: true</code> are all ineffective.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/plugins/trigger/generic-comment.go#L265">pkg/plugins/trigger/generic-comment.go:265</a></code> (<code>FilterPresubmits</code>), <code>:166</code> and <code>:282</code> (<code>pr.Base.Ref</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/plugins/trigger/pull-request.go#L55">pkg/plugins/trigger/pull-request.go:55</a></code>; analysis and fix in <code>ti-community-infra/prow#38</code>.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>No stack-awareness anywhere upstream</h3>
+<ul>
+<li>where: repo-wide (<code>pkg/</code>, <code>cmd/</code>), at <code>main_sha</code>
+</li>
+<li>excerpt:<pre><code>`git grep -iE &#x27;merge-?async|MergeAsync|stacked&#x27; upstream/main -- pkg/ cmd/` → no matches.
+`pkg/github/types.go` has no `Stack` field on `PullRequest`; the webhook `stacked` action is not handled.</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Test extension points</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/tide/tide_test.go#L967">pkg/tide/tide_test.go:967</a></code> (<code>TestDividePool</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/tide/tide_test.go#L2723">pkg/tide/tide_test.go:2723</a></code> (<code>TestFilterSubpool</code>), <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/tide/github_test.go#L340">pkg/tide/github_test.go:340</a></code> (<code>TestPrepareMergeDetails</code>)
+</li>
+<li>excerpt:<pre><code>Natural homes for stack-grouping regression tests. No existing merge test asserts the sequence/count of `Merge()` calls for a subpool; that coverage must be added for any multi-PR-per-call semantics.</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>Downstream reference implementation of the async merge path</h3>
+<ul>
+<li>ref: <code>ti-community-infra/prow#37</code> (merged 2026-09-20T03:26:51Z into <code>release</code>, +672/−13, 7 files)
+</li>
+<li>relevance: Adds <code>MergeMode</code> (<code>sync</code>/<code>auto</code>/<code>async</code>, default <code>auto</code>) plus <code>--merge-mode</code>, <code>MergeAsyncPollInterval</code> (5s) and <code>MergeAsyncTimeout</code> (45s, deliberately under Tide's 1m sync period). In <code>auto</code>, <code>Merge()</code> keeps the synchronous PUT unchanged and falls back only on the stacked-PR 403; the check inspects both <code>forbiddenError</code> and <code>requestError</code> because the retry layer rewrites 403s before exit-code handling. <code>mergeAsync()</code> calls <code>PUT .../merge-async</code> (200/202/409, 400/422 → <code>UnmergablePRError</code>), then polls <code>GET .../merge-async/{uuid}</code> until <code>merged</code>/<code>enqueued</code> (nil), <code>failed</code> (<code>UnmergablePRError</code>) or timeout; a timeout or expired result (404) is a retryable error and the next sync reuses the job via 409, so <code>Merge()</code> keeps its synchronous contract. Leaves discovery and pooling untouched — the stopgap, not the full fix.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>Downstream trigger fix for stack base evaluation</h3>
+<ul>
+<li>ref: <code>ti-community-infra/prow#38</code> (merged 2026-09-21T05:51:39Z, 8 files)
+</li>
+<li>relevance: Parses the webhook <code>stack</code> object (<code>id</code>, <code>number</code>, <code>size</code>, <code>position</code>, <code>base.ref</code>, <code>base.sha</code>) and the new <code>stacked</code> action, and filters presubmits against <code>stack.base.ref</code> while leaving <code>baseSHAGetter</code>/<code>createRefs</code> on the direct parent so <code>PULL_BASE_SHA</code> still means "diff against the parent layer". Orthogonal to the merge work and independently upstreamable; implements the "Trigger presubmits filter on the direct base branch" finding.
+</li></ul>
+<h2>Resolved</h2>
+<h3><span class="tag c-gray">confirmation</span>Reporter confirms whole-stack merge semantics</h3>
+<ul>
+<li>detail: <code>dobesv</code> (2026-08-31T19:37:47Z) expected Tide to merge only the PR targeting the configured branch, but GitHub's API does not allow merging a single stack member. This confirms the stack-level merge requirement and closed the question of whether Tide could keep merging one PR at a time.
+</li>
+<li>evidence: kubernetes-sigs/prow#912#issuecomment-5483512075.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Repo-wide grep for <code>stacked</code>, <code>merge-async</code>, <code>merge_async</code>, <code>MergeAsync</code> at <code>main_sha</code> — nothing upstream; the only near-hit is an unrelated comment about GitHub's older merge queue in <code>pkg/statusreconciler/doc.go</code>.
+</li>
+<li>Confirmed <code>pkg/github/types.go</code> has no <code>Stack</code> field and no <code>stacked</code> action handling, so <code>#38</code>'s parsing is genuinely new upstream work.
+</li>
+<li>Confirmed <code>pkg/plugins/trigger</code> feeds <code>pr.Base.Ref</code> into branch filtering (<code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/generic-comment.go#L265">generic-comment.go:265</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pull-request.go#L55">pull-request.go:55</a></code>) — the presubmit gap is real upstream, not a downstream-only artifact.
+</li>
+<li>Read the full bodies and file lists of <code>ti-community-infra/prow#37</code>/<code>#38</code>; read the <code>pkg/github/client.go</code>, <code>pkg/tide/github.go</code> and <code>pkg/tide/tide.go</code> hunks of <code>#37</code>. Neither PR touches <code>pkg/config/tide.go</code> or <code>dividePool</code>, so discovery/pooling remain unsolved everywhere.
+</li>
+<li>Verified the <code>MergeAsync</code> REST surface is documented (<code>docs.github.com/rest/pulls/pulls#merge-a-pull-request-asynchronously</code>); no information found on GitHub Enterprise Server support.
+</li>
+<li>File:line references are at <code>main_sha</code> (<code>0e0c9f8c</code>, 290 commits past the previous anchor <code>88f56c0e</code>); the <code>912-triage</code> worktree checkout is still at <code>88f56c0e</code> from the original triage run.
+</li>
+<li>Read the maintainer (Prucek) scoping comment on the issue and Prucek's 2026-11-09 comment on <code>ti-community-infra/prow#37</code>: "why not implement the issue upstream?" — no reply as of 2026-12-04.
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Post the reference implementation on #912 and answer <code>dobesv</code> there: propose <code>wuhuizuo</code> open the upstream PR for the merge half (Prucek already asked him to), and state plainly that no "skip stacked PRs" switch exists today.
+</li>
+<li>For <code>dobesv</code>'s workaround, be precise: <code>TideQuery.excludedBranches</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/0e0c9f8c6ecf15ede7c316d2161f0eb4f816f47a/pkg/config/tide.go#L666">pkg/config/tide.go:666</a></code>, emitted as <code>-base:</code>) matches PR base refs, so it can only skip stacks whose intermediate branches follow a naming convention (e.g. <code>-base:&quot;bots/*&quot;</code>); there is no stack-aware or label-based exclusion today. Say that rather than implying one exists.
+</li>
+<li>Ask whether <code>ti-community-infra/prow#38</code> (stack-base presubmit filtering) can go upstream first — it is self-contained, fixes a second blocking symptom, and does not depend on the merge design.
+</li>
+<li>Keep the design-doc request open for the hard part: whether Tide discovers whole stacks and treats them as one merge unit, and how that interacts with subpools and batching.
+</li>
+<li>Labels: <code>area/tide</code>, <code>kind/feature</code>; not <code>good-first-issue</code> until the design exists.
+</li></ul>
 <h2>Open questions</h2>
 <ul>
-  <li>Does GitHub's stacked-PR async merge API have documented stability/versioning guarantees suitable to build against?</li>
-  <li>Should stack-awareness be opt-in per org/repo via config, or auto-detected?</li>
-  <li>Is a design doc already in progress, or does one need to be initiated from scratch?</li>
-</ul>
-
-</main>
-</body>
-</html>
+<li>Should upstream adopt the downstream <code>--merge-mode</code> flag shape, or land only an async fallback inside <code>Merge()</code> with no new flag? (GHES users may lack the endpoint entirely.)
+</li>
+<li>Should Tide merge a whole stack when it merges one member, or refuse until every layer is independently green and then merge bottom-up? Who opts in — per repo via Tide config, or automatic stack detection?
+</li>
+<li>Is a design doc already in progress, or does it need to be initiated from scratch?
+</li></ul>
+</main></body></html>

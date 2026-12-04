@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1093</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>peribolos: support unarchiving repositories via --allow-repo-unarchival</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1093">kubernetes-sigs/prow#1093</a> · base <code>main</code> · head_sha <code>c0c8531c460c</code> · reviewed_at <code>2026-12-03T23:27:56Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<h2>Verdict</h2>
+<p>The unarchival logic itself is correct and well tested; the branch cannot merge as-is and needs a non-trivial rebase, plus two design points should be settled first.</p>
+<p><code>configureRepos</code> now returns the set of repos that remain archived and threads it into collaborator/team-repo reconciliation, which is the right fix for the "archived repos are read-only" 403s, and the <code>archived:false</code> premise is correct (the old guard was stale). But the PR is based on 6f9f58136 while current upstream <code>main</code> is 6e2a91d07, and #1008 ("add end-of-run change report") threaded a <code>report *changeReport</code> parameter through <code>configureOrg</code>, <code>configureRepos</code>, <code>configureCollaborators</code>, <code>configureTeamRepos</code>, and friends and changed <code>configureRepos</code> to return only <code>error</code>. This PR rewrites exactly those signatures, so it is <code>DIRTY</code> and the rebase will require real re-integration, not just conflict resolution. That, plus the failure-semantics inconsistency below, is why this is request-changes rather than approve.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds <code>--allow-repo-unarchival</code>, mirroring <code>--allow-repo-archival</code>, and drops the stale "asked to unarchive an archived repo, unsupported by GH API" guard from <code>sanitizeRepoDelta</code>.
+</li>
+<li>Treats an archived repo as read-only during repo config: keeps it untouched when the config keeps/omits <code>archived</code>, warns and skips when unarchival is requested without the flag, and lets an allowed unarchival flow through the normal delta (so <code>archived:false</code> plus other drift go in one <code>UpdateRepo</code> call).
+</li>
+<li>Returns the resulting set of archived repos from <code>configureRepos</code>, seeds it from <code>GetRepos</code> when <code>--fix-repos</code> is off but permission reconciliation is on, and uses it to skip collaborator and team-repo writes against archived repos.
+</li>
+<li>Adds <code>TestConfigureOrgArchivedRepoPermissions</code> covering unarchival skipped/allowed, permission-only reconciliation, and archiving in the same run, and reworks the fake repo client to model the unarchive exception to the read-only rule.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>Behind main; rebase must re-integrate with the new change report</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/cmd/peribolos/main.go#L1214-L1268">cmd/peribolos/main.go:1214-1268</a></code>
+</li>
+<li>concern: Upstream #1008 added <code>report *changeReport</code> to the exact functions and call chain this PR edits, and <code>configureRepos</code> there returns only <code>error</code>; this PR changes it to <code>(sets.Set[string], error)</code>. The rebase must re-apply the skip/unarchive logic on top of the report plumbing and keep unarchivals visible in the report — <code>changedRepoFields</code> uses reflection over the delta's pointer fields, so it will report <code>archived</code> only if <code>sanitizeRepoDelta</code> still leaves <code>Archived=false</code> intact (which this PR does), and skipped archived repos must not emit spurious report entries. Verify this deliberately rather than treating the rebase as mechanical.
+</li>
+<li>excerpt:<pre><code>// this PR (head c0c8531c4)
+func configureRepos(opt options, client repoClient, orgName string, orgConfig org.Config) (sets.Set[string], error) {
+    ...
+    if existing.Archived {
+        switch {
+        case wantRepo.Archived == nil || *wantRepo.Archived:
+            archived.Insert(currentName, strings.ToLower(wantName))
+            repoLogger.Infof(&quot;repo %q is archived, skipping changes&quot;, wantName)
+            continue
+        case !opt.allowRepoUnarchival:
+            archived.Insert(currentName, strings.ToLower(wantName))
+            repoLogger.Warnf(&quot;repo %q is archived and config requests unarchival, but this is not allowed by default (see --allow-repo-unarchival); skipping&quot;, wantName)
+            continue
+        }
+        repoLogger.Infof(&quot;repo %q is archived, unarchiving&quot;, wantName)
+    }
+// upstream/main (post-#1008): func configureRepos(..., report *changeReport) error</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Unarchival is non-fatal when disallowed, unlike sibling gates</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/cmd/peribolos/main.go#L1479-L1483">cmd/peribolos/main.go:1479-1483</a></code>
+</li>
+<li>concern: <code>--allow-repo-archival</code> and <code>--allow-repo-publish</code> turn a disallowed config change into a returned error, so the run exits non-zero. This PR instead warns and skips a requested unarchival, so the run exits 0 while the repo does not match config. The PR description calls this out as intended, but it is an inconsistency an operator can easily miss; either make it fatal to match the siblings, or make the "exits 0 but left archived" behavior explicit in the flag help so it is not a silent divergence.
+</li>
+<li>excerpt:<pre><code>case !opt.allowRepoUnarchival:
+    archived.Insert(currentName, strings.ToLower(wantName))
+    repoLogger.Warnf(&quot;repo %q is archived and config requests unarchival, but this is not allowed by default (see --allow-repo-unarchival); skipping&quot;, wantName)
+    continue</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Real drift on an archived repo is logged only at Info</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/cmd/peribolos/main.go#L1474-L1477">cmd/peribolos/main.go:1474-1477</a></code>
+</li>
+<li>concern: When a config omits <code>archived</code> (or keeps it) but has other drift against a repo that is archived on GitHub, the skip is logged at Info as "repo ... is archived, skipping changes" even though the config is not being satisfied. A Warn here (only when <code>delta.Defined()</code> would have been true) would make the unapplied drift noticeable; the always-Info path also fires for no-op repos.
+</li>
+<li>excerpt:<pre><code>case wantRepo.Archived == nil || *wantRepo.Archived:
+    archived.Insert(currentName, strings.ToLower(wantName))
+    repoLogger.Infof(&quot;repo %q is archived, skipping changes&quot;, wantName)
+    continue</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Has <code>archived:false</code> plus other fields been verified against the real API?</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/cmd/peribolos/main.go#L1483-L1490">cmd/peribolos/main.go:1483-1490</a></code>
+</li>
+<li>concern: The change relies on GitHub applying <code>archived:false</code> and other changed fields in one PATCH; the fake client encodes that assumption, so the unit tests cannot catch it being wrong. The OpenAPI description confirms <code>archived:false</code> unarchives, so the main premise is solid, but the "same request also applies other fields" part is worth a one-line note (or a manual test) in the commit/PR so it is not re-litigated.
+</li>
+<li>excerpt:<pre><code>// Unarchival requested and allowed: fall through to the normal update
+// path. The computed delta carries archived:false alongside any other
+// drift, and GitHub applies them together in a single request.
+repoLogger.Infof(&quot;repo %q is archived, unarchiving&quot;, wantName)</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>archivedRepos</code> is seeded from <code>GetRepos</code> when <code>--fix-repos</code> is off but <code>--fix-collaborators</code>/<code>--fix-team-repos</code> is on (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/main.go#L1219-L1229">main.go:1219-1229</a></code>), and all names are lowercased consistently at insertion and lookup, so case-insensitive matching holds.
+</li>
+<li>Unmanaged archived repos are covered too: the set is seeded from every <code>GetRepos</code> entry, so a team that still lists an archived repo not present in config gets its removal skipped (<code><a href="https://github.com/kubernetes-sigs/prow/blob/c0c8531c460c6359d60bc0a285f09a6cda638787/main.go#L1816">main.go:1816</a></code>).
+</li>
+<li>Ordering is right: repos are reconciled (and unarchived) before collaborators and team repos, and a successful unarchival does <code>archived.Delete(currentName)</code>, so permission writes proceed against the now-mutable repo.
+</li>
+<li>Removing the unarchival guard from <code>sanitizeRepoDelta</code> is safe today: it has a single caller (<code>configureRepos</code>), and <code>archived:false</code> can only arise there when <code>existing.Archived</code> is true and the gate fell through. A non-archived repo yields a nil <code>Archived</code> delta via <code>setIfChanged</code>.
+</li>
+<li><code>RepoUpdateRequest.Archived</code> is <code>*bool</code> with <code>json:&quot;archived,omitempty&quot;</code>; a non-nil pointer to <code>false</code> is serialized and sent by <code>client.UpdateRepo</code>, so the PATCH really carries <code>archived:false</code>.
+</li>
+<li>Confirmed against the official GitHub REST OpenAPI description that <code>archived=false</code> unarchives a previously archived repository, so the removed "unsupported by GH API" guard is genuinely stale.
+</li>
+<li><code>go test ./cmd/peribolos/...</code> passes (including the new subtests), and <code>gofmt -l</code> and <code>go vet ./cmd/peribolos/</code> are clean.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Is the warn-and-skip semantics for <code>--allow-repo-unarchival</code> deliberate even though <code>--allow-repo-archival</code>/<code>--allow-repo-publish</code> fail the run? If so, could the flag help text say the run still succeeds?
+</li>
+<li>Was <code>archived:false</code> combined with other field updates exercised against the real GitHub API, or only reasoned about? A short note would let future readers trust the single-request path.
+</li></ul>
+</main></body></html>

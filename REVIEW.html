@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#792</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>tide: batch independent GitHub searches</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/792">kubernetes-sigs/prow#792</a> · base <code>main</code> · head_sha <code>5869c89e25ea</code> · reviewed_at <code>2026-12-04T11:42:17Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-amber">gate: hold</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#792
+title: &quot;tide: batch independent GitHub searches&quot;
+head_sha: 5869c89e25eab68a5eb99025ceba86b6ea7c5e79
+base: main
+reviewed_at: 2026-12-04T11:42:17Z
+verdict: request-changes
+gate:
+  decision: hold
+  gated_at: 2026-12-03T23:52:02Z
+  gated_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
+  reviewed_head_sha: 5efc0360c1d67f91ef4864760e445c346adf8fca
+refresh_log:
+  - at: 2026-12-04T11:42:17Z
+    from: 5efc0360c1d67f91ef4864760e445c346adf8fca
+    to: 5869c89e25eab68a5eb99025ceba86b6ea7c5e79
+    summary: &quot;Batches now send plain ISSUE searches with each rule&#x27;s original query text; ISSUE_ADVANCED, AdvancedQuery and AdvancedOrgQueries were deleted, resolving the advanced-search dependency and memoization questions.&quot;</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Hold.</strong> Gated at <code>5efc0360c</code>; the 2026-12-04 refresh (<code>5869c89e2</code>) removed the <code>ISSUE_ADVANCED</code> dependency, so that gating item is resolved. The fallback item still stands, so the decision is unchanged.</p>
+<p>Gating list:</p>
+<ul>
+<li><strong>Fallback gating and deadline — not addressed</strong> (<code>REVIEW.md</code> [should-fix], <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query.go#L95-L121">pkg/tide/query.go:95-121</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/github.go#L241">pkg/tide/github.go:241</a></code>). Every batch error still retries all originals, and each retry opens a fresh five-minute context; rate-limit or auth failures multiply requests fivefold and a batch can hold its slot for roughly 30 minutes. Unblocks by retrying only batch-specific errors (missing or partial alias responses, &gt;1,000 matches, resource limits) and sharing one deadline, or by justifying the amplification.
+</li>
+<li><strong>Advanced-search dependency — resolved by <code>5869c89e2</code>.</strong> Batches now issue <code>search(type: ISSUE, ...)</code> with each rule's original query text; <code>ISSUE_ADVANCED</code> no longer appears in the codebase.
+</li>
+<li><strong>Page-budget serialization — can't-tell</strong> (<code>REVIEW.md</code> [question], <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query_batch.go#L79">pkg/tide/query_batch.go:79</a></code>). The shared 37-PR budget gives each active alias 7 PRs, so a batch of result-heavy rules pages sequentially with roughly five times the round trips of the same searches run in parallel. The PR measures only groups matching 0 and 7 PRs. Unblocks with a live check of a result-heavy group or an explicit "acceptable" call.
+</li>
+<li><strong><code>query_id</code> label format — nit disposition</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query.go#L56-L63">pkg/tide/query.go:56-63</a></code>). Sync series move from per-query indices to <code>1,2,3</code>; documented in <code>config.md</code> but not release-noted.
+</li></ul>
+<p>Merge risk:</p>
+<ul>
+<li>No exported Go API or config-schema breakage: the only exported additions are tests, <code>constructQuery</code> is unexported, and there are no new or removed JSON config fields versus <code>26152b225</code>.
+</li>
+<li>Behavioral risk spans every Tide sync deployment: batching is unconditional with no config toggle, and any systematic batch failure (secondary rate limits, timeouts) expands each batch into up to five sequential searches, reducing effective <code>max_query_concurrency</code>.
+</li>
+<li>Observability risk: the sync <code>query_id</code> metric label changes format, so dashboards and alerts keyed on per-query indices lose those series.
+</li>
+<li>Result correctness: independent aliases preserve per-rule semantics, and the latest commit adds a test asserting each batched query's tokens equal its original <code>Query()</code>/<code>OrgQueries()</code> output, so no silent-omission risk was found.
+</li></ul>
+<h2>Verdict</h2>
+<p>Request changes. Batching independent searches as GraphQL aliases is the right shape and is well tested, but the batch fallback still fires on every error and re-runs all originals sequentially, each with a fresh five-minute deadline — so quota exhaustion multiplies requests fivefold and one slow batch can hold its concurrency slot for roughly half an hour.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Groups Tide queries by authentication scope (per org under GitHub Apps auth, one shared scope for personal tokens) and sends up to five of them as independent aliased <code>search</code> fields in a single GraphQL request, with <code>@include(if: $activeN)</code> skipping finished or unused aliases.
+</li>
+<li>Keeps every rule an isolated search: its original query text, cursor, and pagination state; results are simply concatenated, replacing the previous Boolean-union approach.
+</li>
+<li>Shares a 37-PR page budget across active aliases, shrinks pages on gateway timeouts and resource-limit errors, and caps a batch at 4,096 bytes of query text.
+</li>
+<li>Discards a failing batch's partial data and falls back to the original per-query searches inside the same <code>max_query_concurrency</code> slot; single queries, status updates, and blocker searches keep their existing request path on the same <code>ISSUE</code> type.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>Batches now send <code>search(type: ISSUE, ...)</code> with each rule's untranslated query text (<code>pkg/tide/query_batch.go</code>, <code>pkg/tide/query.go</code>), dropping the <code>$searchType</code> variable and both query variants.
+</li>
+<li><code>AdvancedQuery</code>/<code>AdvancedOrgQueries</code>, the <code>advanced</code> branch of <code>constructQuery</code>, and their tests were deleted (<code>pkg/config/tide.go</code> −56, <code>pkg/config/tide_test.go</code> −75); a new grouping test asserts batched text equals <code>Query()</code>/<code>OrgQueries()</code> output.
+</li>
+<li>Docs now describe batches as independent <code>ISSUE</code> searches.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Gate and bound the batch fallback</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query.go#L95-L121">pkg/tide/query.go:95-121</a></code>
+</li>
+<li>concern: Any <code>searchBatch</code> error — rate limit, auth, connection, context deadline, a single alias's failure, or missing alias data — discards the batch and re-runs every original sequentially, and each <code>search</code> call opens its own fresh five-minute context (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/github.go#L241">pkg/tide/github.go:241</a></code>). During quota exhaustion one rejected request becomes five more, and the worst case holds a slot for about half an hour. The batch also shares one five-minute deadline across up to five aliases and all their pages (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query_batch.go#L61">pkg/tide/query_batch.go:61</a></code>), so a single slow rule can time out the whole batch and then trigger that fallback, where previously the deadline was per query. Retry only when the batch is the likely cause (missing or partial alias responses, &gt;1,000 matches, resource limits) and share one deadline across batch and fallback.
+</li>
+<li>excerpt:<pre><code>prs, err := gi.searchBatch(query, group, end)
+if err == nil {
+    return prs, nil
+}
+...
+for _, original := range group.queries {
+    results, err := gi.search(query, gi.logger, original.text, time.Time{}, end, group.org)</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Page budget may serialize result-heavy batches</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query_batch.go#L79">pkg/tide/query_batch.go:79</a></code>
+</li>
+<li>concern: Because the 37-PR budget is shared, five active aliases request 7 PRs each. For a group where several rules return more than a page, the batch needs roughly as many round trips as five parallel searches but performs them strictly sequentially — potentially ~5x the latency for that group. The live checks cover only sparse groups (0 and 7 matches); was a group where most rules are result-heavy measured, and is that serialization acceptable?
+</li>
+<li>excerpt:<pre><code>pageSize := pageBudget / active</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>query_id</code> label format changes</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/pkg/tide/query.go#L56-L63">pkg/tide/query.go:56-63</a></code>
+</li>
+<li>concern: The sync <code>query_id</code> label changes from a single index to comma-separated batch indices, so dashboards and alerts keyed on per-query series silently lose their data. The config docs mention the new format; a line in the PR description or release notes would help operators notice.
+</li>
+<li>excerpt:<pre><code>func (g searchQueryGroup) id() string {
+    var indices []string
+    for _, query := range g.queries {
+        indices = append(indices, strconv.Itoa(query.index))
+    }
+    return strings.Join(indices, &quot;,&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Document what "unsupported" means now</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5869c89e25eab68a5eb99025ceba86b6ea7c5e79/site/content/en/docs/components/core/tide/config.md#L84">site/content/en/docs/components/core/tide/config.md:84</a></code>
+</li>
+<li>concern: The fallback paragraph still lists "unsupported by the GitHub server" as a trigger, but the batch no longer depends on a server-version-specific search type. Either drop the clause or say what would make a batch unsupported (e.g. a server that rejects aliased searches with <code>@include</code>).
+</li>
+<li>excerpt:<pre><code>If a batch fails, is unsupported by the GitHub server, or any field matches more
+than GitHub&#x27;s 1,000-result limit, Tide retries the original queries separately.</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<ul>
+<li>[blocking] Use the supported GraphQL search type — resolved: every Tide search, including batches, now uses <code>ISSUE</code>; <code>ISSUE_ADVANCED</code> is gone.
+</li>
+<li>[should-fix] Keep same-org repository alternatives disjunctive — moot: batches send each rule's original legacy text, where spaces between repository qualifiers are OR, so no rewriting is needed.
+</li>
+<li>[should-fix] Preserve repository OR in dashboard fallback queries — moot: the dashboard query stays on legacy search, where spaces between repository qualifiers are OR.
+</li>
+<li>[question] Latency tradeoff is always on — docs describe batches as reducing HTTP requests and state that point savings depend on results; no sync-speed claim remains.
+</li>
+<li>[question] Do batched aliases still need <code>ISSUE_ADVANCED</code>? — resolved in <code>5869c89e2</code>, which switches batches to <code>ISSUE</code> with the original query text and deletes <code>AdvancedQuery</code>/<code>AdvancedOrgQueries</code>.
+</li>
+<li>[question] Cache an unsupported advanced-search result — moot: advanced search is no longer used.
+</li>
+<li>[nit] Strengthen <code>TestQueryCombinesSearches</code> — <code>TestSearchBatchGraphQLRoundTrip</code> serializes through a real client and asserts aliases, per-alias query variables, and inactive fields.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Aliases and <code>@include</code> render correctly through the vendored client: <code>shurcooL/graphql</code> writes struct tags verbatim, and the round-trip test runs the real <code>githubv4</code> client against an httptest server and inspects the generated query and variables.
+</li>
+<li>Response decoding maps <code>search0</code>–<code>search4</code> back to fields via the tag alias; a missing active alias is treated as an error, not an empty result.
+</li>
+<li>Per-field cursors, skipping completed aliases, the non-advancing-cursor guard, resource-limit page shrinking, the per-alias 1,000-result limit, and partial-batch discard all have tests.
+</li>
+<li>Page-budget arithmetic (<code>37/active</code>, floor of 5 per alias), the five-query and 4,096-byte caps, auth-scope grouping, and the single-query path.
+</li>
+<li>Query text is untouched: <code>TestGroupSearchQueries</code> compares each batched query's token multiset against <code>Query()</code>/<code>OrgQueries()</code>, so no advanced-vs-legacy semantic drift remains.
+</li>
+<li><code>go test ./pkg/tide/... ./pkg/config/...</code> passes in a checkout of <code>5869c89e2</code>.
+</li>
+<li>No live GitHub API calls were made; the PR's live-check table is taken at face value.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>What does the shared page budget do to a batch where most rules return more than one page?
+</li>
+<li>Can the fallback be limited to batch-specific failures and share one deadline across the batch and its retries?
+</li></ul>
+</main></body></html>

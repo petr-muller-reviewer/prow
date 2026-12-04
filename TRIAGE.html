@@ -31,16 +31,19 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>Stale queued presubmits run after the base advances</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/1078">kubernetes-sigs/prow#1078</a> · main_sha <code>9c8eff7c98cc</code> · state <code>open</code> · labels <code>area/prowcm</code> · triaged_at <code>2026-12-03T23:19:36Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/1078">kubernetes-sigs/prow#1078</a> · main_sha <code>9c8eff7c98cc</code> · state <code>open</code> · labels <code>area/prowcm</code> · triaged_at <code>2026-12-04T12:27:04Z</code></div>
 <div class="badges"><span class="badge c-amber">verdict: needs-discussion</span></div>
 <details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#1078
 title: &quot;Stale queued presubmits run after the base advances&quot;
 state: open
 labels: area/prowcm
 main_sha: 9c8eff7c98cc979e833369aefe5d1e86afcf063f
-triaged_at: 2026-12-03T23:19:36Z
+triaged_at: 2026-12-04T12:27:04Z
 verdict: needs-discussion
 refresh_log:
+  - at: 2026-12-04T12:27:04Z
+    since: 2026-12-03T23:19:36Z
+    summary: &quot;dhiller confirmed kubevirt controls concurrency via memory requests plus max_concurrency; no label change, PR #1080 unchanged, no commits in the affected packages.&quot;
   - at: 2026-12-03T23:19:36Z
     since: 2026-12-01T18:34:12Z
     summary: &quot;oshoval clarified &#x27;queue&#x27; as the creation-to-run gap and named job-level max_concurrency plus memory requests; petr-muller confirmed that answered his question. PR #1080 unchanged.&quot;
@@ -81,6 +84,8 @@ advice:
 <li>oshoval (2026-12-03) defined "queue" as the time between creation and run, and named the cause: job-level <code>max_concurrency</code> plus large memory requests on kubevirt's e2e jobs; petr-muller confirmed at 17:28:28Z that job-level <code>max_concurrency</code> was what he was asking about.
 </li>
 <li>oshoval also floated recreating the job as an alternative to refreshing it, noting it changes first-come-first-serve order and is less deterministic; the opt-in refresh stays their preference, with the Gerrit and <code>mkpj</code> guards.
+</li>
+<li>dhiller (2026-12-04) confirmed kubevirt's answer: it tails memory requests and <code>max_concurrency</code> to control how many jobs run at once.
 </li></ul>
 <h2>Findings</h2>
 <h3><span class="tag c-blue">reproducibility</span>stale base confirmed from the ProwJob artifacts</h3>
@@ -226,9 +231,9 @@ commands = append(commands, g.gitCommand(&quot;checkout&quot;, target))</code></
 </li></ul>
 <h3><span class="tag c-amber">cause</span>"the reported 'queue' mechanism was ambiguous"</h3>
 <ul>
-<li>detail: settled on 2026-12-03. The reporter means the creation-to-run gap; kubevirt holds jobs behind job-level <code>max_concurrency</code> and large memory requests, and petr-muller confirmed that is the cause he was asking about. The three-gate finding above remains the code-side answer.
+<li>detail: settled on 2026-12-03. The reporter means the creation-to-run gap; kubevirt holds jobs behind job-level <code>max_concurrency</code> and large memory requests, and petr-muller confirmed that is the cause he was asking about; dhiller confirmed the same on 2026-12-04. The three-gate finding above remains the code-side answer.
 </li>
-<li>evidence: comments 7380508019 (2026-12-03T13:51:48Z), 7386567807 (2026-12-03T17:28:28Z)
+<li>evidence: comments 7380508019 (2026-12-03T13:51:48Z), 7386567807 (2026-12-03T17:28:28Z), 7406844468 (2026-12-04T09:06:23Z)
 </li></ul>
 <h2>Checked</h2>
 <ul>
@@ -259,6 +264,8 @@ commands = append(commands, g.gitCommand(&quot;checkout&quot;, target))</code></
 <li>Refresh on 2026-12-01: 2 new comments (oshoval 2026-11-22, jmguzik 2026-11-23), 1 new cross-reference (#650); issue still open with no labels; PR #1080 still open and unmodified.
 </li>
 <li><code>git log 9c8eff7c..upstream/main -- pkg/plank pkg/tide pkg/plugins/trigger pkg/pjutil pkg/pod-utils/clone</code> is empty — upstream moved to <code>14b3a13de</code> but not in the affected packages, so the analysis is not re-anchored.
+</li>
+<li>Re-checked upstream on 2026-12-04 without git (the worktree's <code>.git</code> points at an unavailable host path in this session): <code>main</code> is <code>0e0c9f8c</code>, and the commits API reports no commits in <code>pkg/plank</code>, <code>pkg/tide</code>, <code>pkg/plugins/trigger</code>, <code>pkg/pjutil</code> or <code>pkg/pod-utils/clone</code> since 2026-11-19.
 </li></ul>
 <h2>Next steps</h2>
 <ul>

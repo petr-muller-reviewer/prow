@@ -4,9 +4,12 @@ title: "Stale queued presubmits run after the base advances"
 state: open
 labels: area/prowcm
 main_sha: 9c8eff7c98cc979e833369aefe5d1e86afcf063f
-triaged_at: 2026-12-03T23:19:36Z
+triaged_at: 2026-12-04T12:27:04Z
 verdict: needs-discussion
 refresh_log:
+  - at: 2026-12-04T12:27:04Z
+    since: 2026-12-03T23:19:36Z
+    summary: "dhiller confirmed kubevirt controls concurrency via memory requests plus max_concurrency; no label change, PR #1080 unchanged, no commits in the affected packages."
   - at: 2026-12-03T23:19:36Z
     since: 2026-12-01T18:34:12Z
     summary: "oshoval clarified 'queue' as the creation-to-run gap and named job-level max_concurrency plus memory requests; petr-muller confirmed that answered his question. PR #1080 unchanged."
@@ -67,6 +70,8 @@ Since previous triage:
 - oshoval also floated recreating the job as an alternative to refreshing it, noting it changes
   first-come-first-serve order and is less deterministic; the opt-in refresh stays their preference,
   with the Gerrit and `mkpj` guards.
+- dhiller (2026-12-04) confirmed kubevirt's answer: it tails memory requests and `max_concurrency`
+  to control how many jobs run at once.
 
 ## Findings
 
@@ -204,8 +209,9 @@ Since previous triage:
 ### [cause] "the reported 'queue' mechanism was ambiguous"
 - detail: settled on 2026-12-03. The reporter means the creation-to-run gap; kubevirt holds jobs
   behind job-level `max_concurrency` and large memory requests, and petr-muller confirmed that is the
-  cause he was asking about. The three-gate finding above remains the code-side answer.
-- evidence: comments 7380508019 (2026-12-03T13:51:48Z), 7386567807 (2026-12-03T17:28:28Z)
+  cause he was asking about; dhiller confirmed the same on 2026-12-04. The three-gate finding above
+  remains the code-side answer.
+- evidence: comments 7380508019 (2026-12-03T13:51:48Z), 7386567807 (2026-12-03T17:28:28Z), 7406844468 (2026-12-04T09:06:23Z)
 
 ## Checked
 
@@ -223,6 +229,7 @@ Since previous triage:
 - `gh api repos/kubernetes-sigs/prow/issues/comments/7002427182` is a bot `ok-to-test` comment on unrelated PR #1081, not relevant to this issue.
 - Refresh on 2026-12-01: 2 new comments (oshoval 2026-11-22, jmguzik 2026-11-23), 1 new cross-reference (#650); issue still open with no labels; PR #1080 still open and unmodified.
 - `git log 9c8eff7c..upstream/main -- pkg/plank pkg/tide pkg/plugins/trigger pkg/pjutil pkg/pod-utils/clone` is empty — upstream moved to `14b3a13de` but not in the affected packages, so the analysis is not re-anchored.
+- Re-checked upstream on 2026-12-04 without git (the worktree's `.git` points at an unavailable host path in this session): `main` is `0e0c9f8c`, and the commits API reports no commits in `pkg/plank`, `pkg/tide`, `pkg/plugins/trigger`, `pkg/pjutil` or `pkg/pod-utils/clone` since 2026-11-19.
 
 ## Next steps
 

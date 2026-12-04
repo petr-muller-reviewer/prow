@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1095</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>tide: status controller cannot recover once the incremental search window starts timing out</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/1095">kubernetes-sigs/prow#1095</a> · main_sha <code>6e2a91d07ac0</code> · state <code>open</code> · labels <code></code> · triaged_at <code>2026-12-03T23:02:50Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#1095
+title: &quot;tide: status controller cannot recover once the incremental search window starts timing out&quot;
+state: open
+labels: &quot;&quot;
+main_sha: 6e2a91d07ac0820857057ba2d3cf77243969e5c6
+triaged_at: 2026-12-03T23:02:50Z
+verdict: accepted
+legitimacy: LEGITIMATE
+effort: 3
+recommended_labels: [kind/bug, area/tide, priority/important-longterm]
+advice:
+  advised_at: 2026-12-04T16:34:08Z
+  based_on_triaged_at: 2026-12-03T23:02:50Z</code></pre></details>
+<h2>Verdict</h2>
+<p><code>accepted</code> — a real control-flow bug in Tide's status controller, partly mitigated on <code>main</code> but not fully closed.</p>
+<p>The incremental per-org search leaves <code>LatestPR</code> unchanged whenever a shard returns zero results, including a total failure such as a 504 on page one. The next sync therefore retries a strictly larger window; once that window always times out, the controller cannot self-recover. A <code>--status-path</code> collision with <code>status-reconciler</code> silently unmarshalled an unrelated document as zero-valued state, which reset every cursor to zero and seeded the reporter's multi-day window. The Sep 30–Oct 7 page-shrink fixes (<code>26684132c..930bf73c8</code>) materially reduce the first-page-504 case, but the reported build (<code>v20260920-62485cd77</code>) predates them, so a retest on current <code>main</code> is the key missing data point. The residual ratchet needs a coverage-safe fix rather than a bare cursor reset, which is why effort is assessed at Level 3.</p>
+<h2>What the issue reports</h2>
+<ul>
+<li>On a large deployment (one org, 22 repos), the Tide status controller stopped posting <code>tide</code> statuses for that org for ~2.5 days.
+</li>
+<li>A failed search returns zero results, so the window start never advances; the query grows until it always exceeds GitHub's ~10s GraphQL budget.
+</li>
+<li>Stale status means new head SHAs have no <code>tide</code> context, so PRs with <code>tide</code> as a required check show <code>Expected</code> and are filtered out of the pool.
+</li>
+<li>The outage started after <code>--status-path</code> pointed at the same GCS object as <code>status-reconciler</code>; <code>load()</code> ignored the mismatch and reset all cursors.
+</li>
+<li>Four <code>pingcap/tidb</code> PRs were stranded, one fully green and approved for ~4.5h, until the cursor was reset manually.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">reproducibility</span>Reported only on a pre-fix fork build; not reproduced locally</h3>
+<ul>
+<li>detail: The reporter measured timeouts at 3h windows, but their build predates the Sep 30–Oct 7 page-shrink and retry fixes, so current-<code>main</code> behavior is unverified.
+</li>
+<li>evidence: <code>v20260920-62485cd77</code> predates <code>26684132c</code>, <code>e7e19680f</code>, <code>7cd8b4253</code>, <code>1cf0a9f75</code>, <code>930bf73c8</code>.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Zero-result shard never advances the cursor</h3>
+<ul>
+<li>detail: A shard that returns no results, including a total failure, returns without updating <code>LatestPR</code>, so the next period searches a larger window.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/status.go#L711-L716">pkg/tide/status.go:711-716</a></code>
+<pre><code>if len(result) == 0 {
+    log.Debug(&quot;no new results&quot;)
+    return
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Total shard failure abandons the entire sync</h3>
+<ul>
+<li>detail: If the aggregate error is non-nil and no PRs were collected, the status sync returns nil and retries the same, now larger, window next period.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/status.go#L745-L751">pkg/tide/status.go:745-751</a></code>
+<pre><code>if len(prs) == 0 {
+    log.Error(&quot;Search failed&quot;)
+    return nil
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Silent state collision resets every cursor</h3>
+<ul>
+<li>detail: <code>load()</code> unmarshals the configured object into <code>map[string]storedState</code> with unknown fields ignored, so a <code>status-reconciler</code> document parses as zero-valued entries with no warning.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/status.go#L523-L555">pkg/tide/status.go:523-555</a></code>
+<pre><code>var stored map[string]storedState
+if err := yaml.Unmarshal(buf, &amp;stored); err != nil {
+    var singleStored storedState
+    if singleStoredErr := yaml.Unmarshal(buf, &amp;singleStored); singleStoredErr == nil {
+        stored = map[string]storedState{&quot;&quot;: singleStored}
+    } else {
+        entry.WithError(err).Warn(&quot;Cannot unmarshal stored state&quot;)
+        return
+    }
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Incremental status search control flow</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/status.go#L640-L752">pkg/tide/status.go:640-752</a></code>
+</li>
+<li>excerpt:<pre><code>latestPR := sc.storedState[org].LatestPR
+result, err := sc.ghProvider.search(sc.ghc.QueryWithGitHubAppsSupport, sc.logger, query, latestPR.Time, now, org)
+...
+if len(result) == 0 {
+    log.Debug(&quot;no new results&quot;)
+    return
+}
+latest := result[len(result)-1].UpdatedAt
+sc.storedState[org] = storedState{LatestPR: metav1.Time{Time: latest.Add(-30 * time.Second)}, PreviousQuery: sc.storedState[org].PreviousQuery}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Search pagination with page-size shrink</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/github.go#L262-L270">pkg/tide/github.go:262-270</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/github.go#L286-L350">pkg/tide/github.go:286-350</a></code>
+</li>
+<li>excerpt:<pre><code>maxSearchPageSize = 37
+minSearchPageSize = 5
+...
+if (isGatewayTimeout(err) || isSearchResourceLimit(err)) &amp;&amp; pageSize &gt; minSearchPageSize &amp;&amp; ctx.Err() == nil {
+    pageSize = max(pageSize/2, minSearchPageSize)
+    vars[&quot;searchPageSize&quot;] = githubql.Int(pageSize)
+    continue
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>queryResult classifies zero-result errors</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/github.go#L207-L216">pkg/tide/github.go:207-216</a></code>
+</li>
+<li>excerpt:<pre><code>func queryResult(err error, resultCount int) string {
+    if err == nil {
+        return &quot;success&quot;
+    }
+    if resultCount == 0 {
+        return &quot;error&quot;
+    }
+    return &quot;partial&quot;
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-issue</span>PR silently drops out of the pool with no status</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#777
+</li>
+<li>relevance: Same family: a PR is excluded from the pool and receives no status update, with no recovery path.
+</li></ul>
+<h3><span class="tag c-blue">related-issue</span>PR excluded for unfetchable changed files gets no status</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#937
+</li>
+<li>relevance: Same family: Tide drops a PR and never reports the reason via a status context.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Cross-references timeline for #1095: none; no linked PRs or issues.
+</li>
+<li>Similar-issue searches: <code>tide status timeout</code>, <code>status controller search</code>, <code>tide search</code> — no duplicate. #841 and #848 are <code>status-reconciler</code> issues (different component) and are closed.
+</li>
+<li>Confirmed no open PR references #1095.
+</li>
+<li>Confirmed <code>main</code> still has the zero-result/no-advance branch and the <code>load()</code> fallback (<code>6e2a91d07ac0820857057ba2d3cf77243969e5c6</code>).
+</li>
+<li>Confirmed <code>TestStatusControllerSearch</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/6e2a91d07ac0820857057ba2d3cf77243969e5c6/pkg/tide/status_test.go#L2333">pkg/tide/status_test.go:2333</a></code>) covers only sharding/concurrency and returned PRs; no cursor-ratchet, window-bound, or <code>load()</code>-validation tests.
+</li>
+<li>Confirmed page-shrink behavior has tests (<code>pkg/tide/github_test.go</code> around lines 941-1105).
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Ask @wuhuizuo to retest on a build including <code>26684132c..930bf73c8</code> (current <code>main</code>) and report whether the affected org recovers, with query page-size/timeout logs.
+</li>
+<li>Decide whether the <code>--status-path</code> collision should become a separate hardening issue: strict <code>load()</code> validation plus a collision-proof default object name.
+</li>
+<li>If the residual ratchet is confirmed, implement bounded/sharded catch-up with cursor advance only after full window coverage, and add regression tests for cursor-not-advanced-on-failure.
+</li>
+<li>Apply labels: <code>kind/bug</code>, <code>area/tide</code>, <code>priority/important-longterm</code>.
+</li>
+<li>No maintainer decision recorded yet; the briefing ran 2026-12-04 with no technical questions.
+</li></ul>
+<h2>Advice</h2>
+<p>No change since triage: issue still <code>OPEN</code>, no labels/assignees/milestone, no comments after <code>triaged_at</code>, and no cross-referenced or connected PRs. The menu below mirrors <code>## Next steps</code> with concrete commands; none has been executed.</p>
+<h3>1. Apply labels (discoverability)</h3>
+<p>Accepted bug in Tide; effort is Level 3, so no <code>good first issue</code>. None of these are applied yet.</p>
+<pre><code>gh issue edit 1095 --repo kubernetes-sigs/prow \
+  --add-label &quot;kind/bug&quot; --add-label &quot;area/tide&quot; --add-label &quot;priority/important-longterm&quot;</code></pre>
+<h3>2. Ask the reporter to retest on current <code>main</code></h3>
+<p>The reported build predates the Sep 30–Oct 7 fixes; a retest is the single missing data point. Builds on @petr-muller's existing comment rather than repeating it.</p>
+<pre><code>gh issue comment 1095 --repo kubernetes-sigs/prow --body &quot;&gt; *This was generated by AI during triage.*
+
+Thanks for the detailed writeup. A series of fixes targeting this class of problem landed between Sep 30 and Oct 7 (\`26684132c..930bf73c8\`), and your build \`v20260920-62485cd77\` predates them.
+
+Could you retest on a build that includes those fixes and let us know:
+1. Does the affected org recover on its own, with the page-size-shrink / timeout log lines?
+2. Is \`--status-path\` still shared with \`status-reconciler\` in your deployment?
+3. Are you using GitHub Apps auth (per-org cursors) or a single combined query?
+4. Roughly how many PRs fall in the 2.5-day window?
+
+If the window still ratchets, we will look at bounding/sharding the catch-up so the cursor cannot get stuck.&quot;</code></pre>
+<h3>3. Optional: separate hardening issue for the state collision</h3>
+<p>The <code>--status-path</code> collision that reset every cursor is a distinct, cheap fix (strict <code>load()</code> validation + collision-proof default object name) and need not block this issue.</p>
+<pre><code>gh issue create --repo kubernetes-sigs/prow \
+  --title &quot;tide: validate --status-path state and avoid status-reconciler collision&quot; \
+  --body &quot;&gt; *This was generated by AI during triage.*
+
+\`statusController.load()\` (\`pkg/tide/status.go:523-555\`) unmarshals the configured object into \`map[string]storedState\` with unknown fields ignored, so pointing \`--status-path\` at a document written by \`status-reconciler\` silently resets every cursor to zero. Reject documents that do not look like stored Tide state and give the status state a default object name that cannot collide.
+
+Split out from #1095.&quot;</code></pre>
+<h2>Open questions</h2>
+<ul>
+<li>Could you retest on a build that includes the Sep 30–Oct 7 fixes (anything after <code>930bf73c8</code>) and tell us whether the org recovers on its own, with the page-size/timeout log lines?
+</li>
+<li>Is <code>--status-path</code> still shared with <code>status-reconciler</code> in your deployment, which would confirm the cursor-reset trigger?
+</li>
+<li>Are you using GitHub Apps auth (per-org cursors) or a single combined query (no per-org isolation)?
+</li>
+<li>Roughly how many PRs fall in the 2.5-day window, so we can judge whether page size 5 alone is sufficient?
+</li>
+<li>Would you accept Tide posting a <code>pending</code> context for pool PRs that lack one, to break the deadlock at its source?
+</li></ul>
+</main></body></html>

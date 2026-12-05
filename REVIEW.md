@@ -3,7 +3,7 @@ pr: kubernetes-sigs/prow#803
 title: "append the release note if there is no release note block"
 head_sha: 94c6c56b65a3e5e0d9db39c77c2e8d6baebfb52a
 base: main
-reviewed_at: 2026-11-07T22:19:14Z
+reviewed_at: 2026-12-05T23:48:08Z
 verdict: approve
 gate:
   decision: hold
@@ -20,6 +20,9 @@ refresh_log:
   - from_sha: 94c6c56b65a3e5e0d9db39c77c2e8d6baebfb52a
     to_sha: 94c6c56b65a3e5e0d9db39c77c2e8d6baebfb52a
     summary: no code changes; k8s-triage-robot applied `lifecycle/stale` and posted the stale-triage notice on 2026-11-05; no new reviews, inline comments, or maintainer activity.
+  - from_sha: 94c6c56b65a3e5e0d9db39c77c2e8d6baebfb52a
+    to_sha: 94c6c56b65a3e5e0d9db39c77c2e8d6baebfb52a
+    summary: no code changes; k8s-triage-robot posted the second triage notice and escalated `lifecycle/stale` to `lifecycle/rotten` on 2026-12-05; no new reviews, inline comments, or maintainer activity.
 ---
 
 # Review
@@ -91,9 +94,10 @@ the earlier findings remain recorded below.
 Since previous review:
 
 - No code changes; the reviewed PR head remains `94c6c56b6`.
-- 2026-11-05: `k8s-triage-robot` applied `lifecycle/stale` and posted the
-  stale-triage notice. No maintainer review activity and no new inline
-  comments since 2026-08-07 (@cblecker).
+- 2026-12-05: `k8s-triage-robot` posted the second triage notice and escalated
+  `lifecycle/stale` to `lifecycle/rotten`; per the bot's rules the PR closes
+  after another 30 days of inactivity (~2027-01-04). Still no maintainer
+  review activity and no new inline comments since 2026-08-07 (@cblecker).
 - All prior gating findings remain unaddressed, so the gate decision stays
   `hold`; the earlier inline comments and findings remain below.
 

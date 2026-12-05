@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1113</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump github.com/spf13/pflag from 1.0.10 to 1.1.0</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1113">kubernetes-sigs/prow#1113</a> · base <code>main</code> · head_sha <code>5911b0331fa8</code> · reviewed_at <code>2026-12-05T17:15:45Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Safe to take now: dep-only bump, zero advisories, light and insensitive usage, and the same version is already accepted in the <code>hack/tools</code> module.</p>
+<p>The PR bumps a direct dependency from <code>v1.0.10</code> to <code>v1.1.0</code> and touches only <code>go.mod</code>/<code>go.sum</code> (no transitive churn). The new release is ~29-37 days old, so it has had soak time, is a real tag (not a pseudo-version), is the latest in the proxy list, and is not a prerelease. OSV has no advisories for pflag at either version, and <code>govulncheck</code> output is identical at base and head. In the root module pflag is imported by two CLI commands plus one test, using only the typed <code>String/StringSlice/Bool/Int</code> flag helpers and <code>Parse</code>; none of the release's behavior changes land on a sensitive path.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>github.com/spf13/pflag</code> from <code>v1.0.10</code> to <code>v1.1.0</code> in the root module's <code>go.mod</code>.
+</li>
+<li>Updates the two corresponding <code>go.sum</code> lines; nothing else moves (2 files, 3 insertions, 3 deletions).
+</li>
+<li>Aligns the root module with <code>hack/tools</code>, which already took the same bump in #1115 (merged into <code>main</code> as 3a6158888).
+</li>
+<li>Picks up a large catch-up release (first since <code>v1.0.10</code>, 2025-09-02), including a Go 1.24 fix, typed-flag error-string changes, help/usage formatting changes, and new unknown-flag handling APIs.
+</li></ul>
+<h2>Findings</h2>
+<p>None. Dep-only bump with no project-code changes, no advisories, and no behavioral change on the code paths we exercise.</p>
+<h2>Checked</h2>
+<ul>
+<li>Freshness: <code>v1.1.0</code> tagged 2026-10-29, GitHub release published 2026-11-06 — ~29-37 days old as of 2026-12-05. Real tag, not prerelease, latest in <code>proxy.golang.org/.../@v/list</code>.
+</li>
+<li>Vulnerabilities: OSV query for pflag at <code>1.0.10</code> and <code>1.1.0</code> returns no advisories. <code>govulncheck</code> module scan and symbol scan (scoped to <code>./cmd/cm2kc ./cmd/generic-autobumper</code>) at base (3a6158888) and head (5911b0331) show only <code>GO-2023-1901</code> / CVE-2023-37264 in <code>github.com/tektoncd/pipeline v1.16.0</code>, imported-only (no package/function frames), unrelated to this bump and unchanged by it.
+</li>
+<li>Directness and import surface: direct dependency (<code>go mod why</code> → <code>sigs.k8s.io/prow/cmd/cm2kc</code>). Imported by <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/cmd/cm2kc/main.go#L25">cmd/cm2kc/main.go:25</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/cmd/cm2kc/main_test.go#L26">cmd/cm2kc/main_test.go:26</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/cmd/generic-autobumper/main.go#L33">cmd/generic-autobumper/main.go:33</a></code>; no <code>pkg/</code> usage. <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/hack/tools/prowimagebuilder/main.go#L291-L297">hack/tools/prowimagebuilder/main.go:291-297</a></code> uses it through the separate <code>hack/tools</code> module, already on <code>v1.1.0</code>.
+</li>
+<li>API surface used: <code>StringVarP</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/cmd/cm2kc/main.go#L59-L60">cmd/cm2kc/main.go:59-60</a></code>), <code>StringVar</code>/<code>StringSliceVar</code>/<code>BoolVar</code>/<code>IntVar</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/cmd/generic-autobumper/main.go#L187-L193">cmd/generic-autobumper/main.go:187-193</a></code>), <code>Parse</code>, and <code>NewFlagSet</code>/<code>CommandLine</code> in the cm2kc test. No custom <code>Value</code> types are registered with pflag; <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/pkg/flagutil/bool.go#L30">pkg/flagutil/bool.go:30</a></code> (<code>IsBoolFlag</code>) is used with stdlib <code>flag</code>, so the <code>#487</code> custom-<code>IsBoolFlag</code> fix does not apply.
+</li>
+<li>Changelog exposure: <code>#469</code> changes error text returned by typed <code>Set</code> methods (no tests assert those strings), <code>#453</code>/<code>#503</code> change help formatting (cosmetic), <code>#502</code> is a no-op because no <code>SetOutput</code> is used, and the <code>StringToString</code>/<code>IP</code>/<code>UintSlice</code> fixes cover APIs we do not call. No security fixes in the release. Exposure is light and non-sensitive: CLI argument parsing only.
+</li>
+<li>Build and tests: <code>go build ./cmd/cm2kc ./cmd/generic-autobumper</code> and <code>go test ./cmd/cm2kc ./cmd/generic-autobumper</code> pass at the PR head.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Does anything downstream parse <code>generic-autobumper</code>/<code>cm2kc</code> <code>--help</code> output or assert on invalid-flag error text? <code>v1.1.0</code> tweaks both (help bool syntax and usage wrapping; stdlib parse-error wording in typed <code>Set</code> methods). If not, nothing to do here.
+</li></ul>
+<h2>Dependency followups</h2>
+<p>No opportunities identified.</p>
+<ul>
+<li><code>github.com/spf13/pflag</code> <code>v1.0.10 → v1.1.0</code> (direct; the only module changed — <code>go.sum</code> moves only the two pflag lines, no transitive churn): none of the release's deprecations or new APIs have call sites in our code. The new/deprecated surface (<code>UnknownFlagsHandling</code>, <code>PassUnknownFlagToArgs</code>, <code>ParseErrorsWhitelist</code>/<code>UnknownFlags</code> deprecations, <code>StringToString</code>, <code>IP</code>/<code>IPMask</code>/<code>UintSlice</code>, <code>SetOutput</code> printing) is unused; our calls are limited to <code>StringVarP</code>, <code>StringVar</code>, <code>StringSliceVar</code>, <code>BoolVar</code>, <code>IntVar</code>, <code>Parse</code>, and <code>NewFlagSet</code>/<code>CommandLine</code> in <code>cmd/cm2kc</code> and <code>cmd/generic-autobumper</code>, none of which is deprecated or superseded. The behavior changes (help/usage formatting, typed <code>Set</code> error text) require no call-site adjustment.
+</li>
+<li><code>hack/tools</code> module (already on <code>v1.1.0</code> via #1115) examined too: <code><a href="https://github.com/kubernetes-sigs/prow/blob/5911b0331fa82b049dd91e283ab6303236ac40a2/hack/tools/prowimagebuilder/main.go#L291-L297">hack/tools/prowimagebuilder/main.go:291-297</a></code> uses the same typed <code>String</code>/<code>StringSlice</code>/<code>Int</code>/<code>Bool</code> helpers — no deprecated or newly-superseded API there either.
+</li></ul>
+</main></body></html>

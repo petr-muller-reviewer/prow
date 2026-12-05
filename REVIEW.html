@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1114</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump cloud.google.com/go/pubsub/v2 from 2.7.0 to 2.9.0</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1114">kubernetes-sigs/prow#1114</a> · base <code>main</code> · head_sha <code>abc6ac8560d4</code> · reviewed_at <code>2026-12-05T16:36:15Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Safe to bump now: 25-day-old release, no advisories before or after, and every code change in the range is opt-in or codegen-only relative to our default gRPC usage.</p>
+<p>This is a dep-only PR touching only <code>go.mod</code> and <code>go.sum</code>. <code>cloud.google.com/go/pubsub/v2</code> moves from <code>v2.7.0</code> to <code>v2.9.0</code>; it is a direct dependency used by the crier pubsub reporter (<code><a href="https://github.com/kubernetes-sigs/prow/blob/abc6ac8560d47f91542a7e82087c2e36d783074c/pkg/crier/reporters/pubsub/reporter.go#L78">pkg/crier/reporters/pubsub/reporter.go:78</a>,132-134</code>), the pull subscriber (<code><a href="https://github.com/kubernetes-sigs/prow/blob/abc6ac8560d47f91542a7e82087c2e36d783074c/pkg/pubsub/subscriber/server.go#L86-L100">pkg/pubsub/subscriber/server.go:86-100</a></code>) and a fake server in integration tests. The release is not fresh (<code>v2.9.0</code> published 2026-11-10, intermediates <code>v2.8.0</code> 2026-10-21 and <code>v2.8.1</code> 2026-11-04), OSV reports no advisories for either endpoint, and <code>govulncheck</code> finds nothing new. The changelog is publish hedging (opt-in, default <code>nil</code>), REST RPC validation in generated clients we don't use (we default to gRPC), and an API/proto regeneration. The module's own requirement bumps (grpc, api, gax, otel, iam) do not move our build list because the root module already pins equal-or-newer versions, which is why <code>go.sum</code> has no transitive churn.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps the direct <code>cloud.google.com/go/pubsub/v2</code> requirement from <code>v2.7.0</code> to <code>v2.9.0</code> in <code>go.mod</code>.
+</li>
+<li>Updates the two matching <code>go.sum</code> hashes; no other module hashes change.
+</li>
+<li>Pulls in the <code>v2.8.0</code> publish-hedging feature (disabled unless <code>PublishSettings.HedgingSettings</code> is set, which Prow never does).
+</li>
+<li>Pulls in the <code>v2.8.1</code> generated-client REST request validation and the <code>v2.9.0</code> API source regeneration.
+</li>
+<li>Does not modify project code, tests, config or docs.
+</li></ul>
+<h2>Findings</h2>
+<p>None. No blocking, should-fix, nit or question findings against this PR.</p>
+<h2>Checked</h2>
+<ul>
+<li>Classification: dep-only (<code>git diff --stat</code> is <code>go.mod</code> + <code>go.sum</code> only); no project code to line-review.
+</li>
+<li>Freshness: proxy metadata for <code>v2.9.0</code> is <code>2026-11-10T23:12:04Z</code>, 25 days before review; real tag <code>pubsub/v2.9.0</code> (not a pseudo-version).
+</li>
+<li>OSV: zero advisories for <code>cloud.google.com/go/pubsub/v2</code> at both <code>v2.7.0</code> and <code>v2.9.0</code>.
+</li>
+<li><code>govulncheck</code> module scan, base vs head: identical single module-level result, <code>GO-2023-1901</code> in <code>github.com/tektoncd/pipeline</code>; unrelated to this bump.
+</li>
+<li><code>govulncheck</code> symbol scan (<code>./pkg/... ./cmd/...</code>), base vs head: identical 48 findings, all <code>GO-2023-1901</code>, tracing into imported Tekton API types (DeepCopy/Validate/etc.). Pre-existing and out of scope of this bump.
+</li>
+<li>Changelog: <code>v2.8.0</code> hedging is opt-in (<code>HedgingSettings</code> defaults to <code>nil</code>, incompatible with message ordering which Prow doesn't enable); <code>v2.8.1</code> only adds validation to REST transport; <code>v2.9.0</code> is API/proto regeneration only.
+</li>
+<li>Transitive requirements: module now wants <code>go 1.26.0</code>, grpc 1.84.0, api 0.304.0, gax 2.27.0, otel 1.47.0, iam 1.14.0; root <code>go.mod</code> already has <code>go 1.26.9</code>, grpc 1.85.0, api 0.317.0, gax 2.27.0, otel 1.47.0, iam 1.15.1, so the effective build list is unchanged (consistent with the empty <code>go.sum</code> churn).
+</li>
+<li>Build: <code>go build ./pkg/crier/reporters/pubsub/... ./pkg/pubsub/... ./test/integration/internal/fakepubsub/...</code> succeeds at head.
+</li>
+<li>Tests: <code>go test ./pkg/crier/reporters/pubsub/...</code> passes at head (exercises the real <code>pstest</code> server).
+</li>
+<li>Tests: <code>go test ./pkg/pubsub/subscriber/...</code> panics in <code>TestHandleMessage</code> (nil <code>InRepoConfigCache</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/abc6ac8560d47f91542a7e82087c2e36d783074c/pkg/config/cache.go#L358">pkg/config/cache.go:358</a></code>) at head — reproduced identically at the merge-base, so it is pre-existing and not caused by the bump.
+</li>
+<li>Our client usage stays on defaults: <code>pubsub.NewClient</code>, default <code>PublishSettings</code>, <code>ReceiveSettings</code> with <code>MaxOutstandingMessages</code> and <code>NumGoroutines = 1</code>; no hedging, ordering, compression or REST transport is configured.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Unrelated to this bump, but discovered while running tests: <code>go test ./pkg/pubsub/subscriber/...</code> panics in <code>TestHandleMessage</code> on a nil <code>InRepoConfigCache</code> at both base and head. Is there an existing issue for this, or should it be filed separately?
+</li></ul>
+<h2>Dependency followups</h2>
+<p>No improvement opportunities were identified for this bump.</p>
+<ul>
+<li>Examined: <code>cloud.google.com/go/pubsub/v2</code> <code>v2.7.0 → v2.9.0</code>, including intermediates <code>v2.8.0</code> and <code>v2.8.1</code>. There are no transitive version changes in our module graph: the <code>go.mod</code>/<code>go.sum</code> diff touches only this module, and the module's own grpc/api/gax/otel/iam requirement bumps are already superseded by newer root pins.
+</li>
+<li>No deprecations to migrate off: the <code>pubsub/v2</code> root package at <code>v2.9.0</code> contains no <code>// Deprecated:</code> markers, so nothing Prow calls is deprecated.
+</li>
+<li>Publish hedging (<code>v2.8.0</code>, <code>PublishSettings.HedgingSettings</code>) is the only new feature with a plausible call site (<code><a href="https://github.com/kubernetes-sigs/prow/blob/abc6ac8560d47f91542a7e82087c2e36d783074c/pkg/crier/reporters/pubsub/reporter.go#L132-L134">pkg/crier/reporters/pubsub/reporter.go:132-134</a></code>), but it would be a no-op as used today: the reporter creates a fresh <code>Publisher</code> per report and stops it after a single publish, while the hedging token bucket starts empty and refills 0.1 token per successful publish (<code>hedging.go</code> in the dep), so one publish per <code>Publisher</code> can never accumulate the token needed to send a hedged attempt. It only becomes meaningful together with caching the client/publisher (the pre-existing TODO at <code><a href="https://github.com/kubernetes-sigs/prow/blob/abc6ac8560d47f91542a7e82087c2e36d783074c/reporter.go#L114">reporter.go:114</a></code>), which this bump does not unlock.
+</li>
+<li><code>v2.8.1</code> "additional validation for REST RPC requests" affects only generated REST-transport clients; Prow uses the default gRPC transport, so there is nothing to adopt.
+</li>
+<li>The <code>v2.8.0</code>/<code>v2.9.0</code> "Update API sources and regenerate" entries add/regenerate <code>pubsubpb</code> protos we use only to construct requests; no hand-rolled code of ours becomes redundant.
+</li>
+<li><code>v2.8.0</code> "Update supported go versions" raises the module's <code>go</code> directive to <code>1.26.0</code>; the repo already declares <code>go 1.26.9</code>, so no toolchain or build-setting followup.
+</li></ul>
+</main></body></html>

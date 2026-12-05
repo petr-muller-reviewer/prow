@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1112</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump github.com/GoogleCloudPlatform/testgrid from 0.0.178 to 0.0.179</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1112">kubernetes-sigs/prow#1112</a> · base <code>main</code> · head_sha <code>b12a5cf71b54</code> · reviewed_at <code>2026-12-05T17:57:11Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve. Dep-only bump of a direct dependency to a 16-day-old tagged release with no advisories and no behavior change we exercise.</p>
+<p>This PR raises <code>github.com/GoogleCloudPlatform/testgrid</code> from v0.0.178 to v0.0.179 in <code>go.mod</code>/<code>go.sum</code> only. The release is a real tag published 2026-11-19 (~16 days old), OSV reports no advisories at either version, and <code>govulncheck</code> shows no new testgrid-reachable vulns (the only module-level finding, <code>GO-2023-1901</code> in <code>tektoncd/pipeline</code>, is pre-existing and identical at base and head). The one library-level behavior change in the release is a ~1GiB config size cap in <code>testgrid/config</code>, which sits orders of magnitude above any Spyglass testgrid config we load, so it does not affect us.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>github.com/GoogleCloudPlatform/testgrid</code> <code>v0.0.178</code> → <code>v0.0.179</code> (direct dep, <code>go.mod</code> only).
+</li>
+<li>Updates the two <code>go.sum</code> hashes; no other modules are touched.
+</li>
+<li>Pulls in upstream changes: gsutil→gcloud storage migration in cluster scripts, a Bazel coalesce_test fix, and a config size limit (~1GiB) in <code>testgrid/config</code>.
+</li>
+<li>No project source, config, or test changes.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>1GiB config cap is inert for us, but relevant packages changed</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b12a5cf71b543fb4072463b0c48becaa17f330df/pkg/spyglass/testgrid.go#L100">pkg/spyglass/testgrid.go:100</a></code>
+</li>
+<li>concern: We call <code>tgconf.Unmarshal(r)</code> to load the TestGrid config; the new release makes <code>Unmarshal</code> reject input over <code>MaxConfigSize</code> (1&lt;&lt;30 bytes) with <code>ConfigTooLargeError</code>. Our config is far below that, so this is not a practical behavior change — noting it only so it is on record as the one library change we touch.
+</li>
+<li>excerpt:<pre><code>c, err := tgconf.Unmarshal(r)
+if err != nil {
+    return err
+}
+tg.setConfig(c)</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Classification: dep-only (<code>git diff --stat</code> = <code>go.mod</code>, <code>go.sum</code> only).
+</li>
+<li>Freshness: v0.0.179 tag time 2026-11-19T03:28:25Z from proxy.golang.org Origin (<code>refs/tags/v0.0.179</code>, real tag, not a pseudo-version); ~16 days old.
+</li>
+<li>OSV: no advisories for the module at v0.0.178 or v0.0.179.
+</li>
+<li>govulncheck <code>-scan module</code> at base (716a0c39) and head: both report only <code>GO-2023-1901</code> (<code>github.com/tektoncd/pipeline</code>), unrelated to testgrid and unchanged by this bump.
+</li>
+<li>Upstream compare v0.0.178...v0.0.179: <code>metadata</code>, <code>util/gcs</code>, and <code>pb/config</code> packages are unchanged; changes are cluster scripts, <code>config/{config,cache}.go</code>, and tests.
+</li>
+<li>Usage: direct dep; ~18 files / ~12 packages import it (metadata, util/gcs, config, pb/config). <code>go mod why</code> chain: <code>pkg/spyglass → testgrid/config</code>.
+</li>
+<li>Build: <code>go build ./pkg/spyglass/... ./pkg/crier/reporters/gcs/...</code> compiles clean.
+</li></ul>
+<h2>Open questions</h2>
+<h2>Dependency followups</h2>
+<p>No followup opportunities identified.</p>
+<ul>
+<li>Examined: <code>github.com/GoogleCloudPlatform/testgrid</code> v0.0.178 → v0.0.179 (the only version change in the PR; no transitive bumps).
+</li>
+<li>Reason: the release's substantive changes are a ~1GiB config-size cap in <code>config/{config,cache}.go</code> (applied transparently inside <code>Unmarshal</code>, which we call once at <code><a href="https://github.com/kubernetes-sigs/prow/blob/b12a5cf71b543fb4072463b0c48becaa17f330df/pkg/spyglass/testgrid.go#L100">pkg/spyglass/testgrid.go:100</a></code>), a gsutil→gcloud storage migration in upstream cluster scripts, and a Bazel test fix. No API we use (<code>tgconf.Unmarshal</code>, <code>tgconfpb.Configuration</code>, <code>metadata.Finished</code>) is deprecated or superseded, and the new <code>MaxConfigSize</code>/<code>ConfigTooLargeError</code> provide no concrete simplification for our call site.
+</li></ul>
+</main></body></html>

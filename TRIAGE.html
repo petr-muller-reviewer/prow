@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1106</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>clonerefs: cannot clone SHA-256 repositories</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/1106">kubernetes-sigs/prow#1106</a> · main_sha <code>89d1184d0ea3</code> · state <code>open</code> · labels <code>kind/feature</code> · triaged_at <code>2026-12-05T22:02:47Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#1106
+title: &quot;clonerefs: cannot clone SHA-256 repositories&quot;
+state: open
+labels: kind/feature
+main_sha: 89d1184d0ea38137a5df6d79f4d608a67325eda8
+triaged_at: 2026-12-05T22:02:47Z
+verdict: accepted
+advice:
+  advised_at: 2026-12-05T23:36:03Z
+  based_on_triaged_at: 2026-12-05T22:02:47Z</code></pre></details>
+<h2>Verdict</h2>
+<p>Accepted — clonerefs cannot clone SHA-256 repositories, and the failure is reproducible and in scope for this repo.</p>
+<p>clonerefs runs a bare <code>git init</code>, which creates a SHA-1 repository, then fetches into it; git rejects a cross-format transfer with <code>fatal: mismatched algorithms: client sha1; server sha256</code>. The reporter supplied a local reproduction (confirmed on git 2.56.1) and a real <code>clone.Run</code> record, and three open companion PRs (#1107 config, #1108 gangway, #1109 deck) already cover the other 40-character assumptions. The remaining work is the clonerefs change plus a decision on <code>BaseRef</code>-only refs (periodics and <code>extra_refs</code>), which carry no SHA to inspect.</p>
+<h2>What the issue reports</h2>
+<ul>
+<li>GitHub began offering SHA-256 repositories in public preview on 2026-12-03; clonerefs cannot clone them because it initializes a SHA-1 repo and the fetch then fails.
+</li>
+<li>A job cannot work around this with <code>GIT_DEFAULT_HASH</code>, because decoration forwards only encoded clonerefs options in that container's environment.
+</li>
+<li>Three other spots assume 40-character SHAs: Tide's context-description parser (<code>pkg/config</code>), gangway pull validation, and deck PR history.
+</li>
+<li>The author has a prototype with tests and offers one PR per component, and asks whether clonerefs should use a length check or an explicit object-format field, and whether to pin <code>--object-format=sha1</code>.
+</li>
+<li>The failure was reproduced offline with the supplied script and against a GitHub SHA-256 repository using the clonerefs image.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">reproducibility</span>SHA-256 clone failure reproduces on git 2.56.1</h3>
+<ul>
+<li>detail: A plain-init SHA-1 repo fetching from a SHA-256 server fails with <code>fatal: mismatched algorithms: client sha1; server sha256</code> (exit 128). <code>git ls-remote</code> against the same server prints 64-character OIDs.
+</li>
+<li>evidence: issue's offline script, re-run locally with git 2.56.1.
+</li></ul>
+<h3><span class="tag c-blue">reproducibility</span>clone.Run record shows the same failure</h3>
+<ul>
+<li>detail: The reporter's record shows <code>git init</code> followed by <code>git fetch file:///tmp/server.git --tags --prune</code> failing after nine retries with exit status 128.
+</li>
+<li>evidence: issue body clone record.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>clonerefs pins every clone to SHA-1</h3>
+<ul>
+<li>detail: <code>git init</code> is called without <code>--object-format</code>, creating a SHA-1 repository; the later fetch and merge cannot cross object formats.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/pod-utils/clone/clone.go#L231">pkg/pod-utils/clone/clone.go:231</a></code>, <code>:263</code>, <code>:284</code>, <code>:347</code>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Tide parses only 40-character base SHAs</h3>
+<ul>
+<li>detail: <code>BaseSHAFromContextDescription</code> returns a SHA only when it has 40 characters, so on SHA-256 repositories Tide treats passing results as missing and the jobs re-run.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/config/config.go#L3566-L3579">pkg/config/config.go:3566-3579</a></code>; used at <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/tide/tide.go#L1125">pkg/tide/tide.go:1125</a></code>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>gangway accepts only 40-character pull SHAs</h3>
+<ul>
+<li>detail: <code>(*Pull).Validate</code> rejects 64-character SHAs, so job requests for SHA-256 repositories fail with <code>pull: invalid SHA</code>.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/gangway/gangway.go#L604-L611">pkg/gangway/gangway.go:604-611</a></code>
+</li></ul>
+<h3><span class="tag c-amber">cause</span>deck handles only 40-character hashes</h3>
+<ul>
+<li>detail: PR history links and sorts only 40-character hashes; 64-character hashes render without a link and sort as unknown. Display only.
+</li>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/cmd/deck/pr_history.go#L41">cmd/deck/pr_history.go:41</a></code>, <code>:74-77</code>, <code>:174</code>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>clonerefs base-ref command sequence</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/pod-utils/clone/clone.go#L227-L300">pkg/pod-utils/clone/clone.go:227-300</a></code>
+</li>
+<li>excerpt:<pre><code>commands = append(commands, g.gitCommand(&quot;init&quot;))
+...
+fetchArgs = append(fetchArgs, g.repositoryURI, &quot;--tags&quot;, &quot;--prune&quot;)
+commands = append(commands, g.gitFetch(fetchArgs...))
+...
+fetchArgs = append(fetchArgs, g.repositoryURI, fetchRef)
+commands = append(commands, g.gitFetch(fetchArgs...))</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>decoration forwards only encoded clonerefs options</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/pod-utils/decorate/podspec.go#L476-L498">pkg/pod-utils/decorate/podspec.go:476-498</a></code>
+</li>
+<li>excerpt:<pre><code>env, err := cloneEnv(clonerefs.Options{
+    CookiePath:              cookiefilePath,
+    GitRefs:                 refs,
+    GitUserEmail:            clonerefs.DefaultGitUserEmail,
+    GitUserName:             clonerefs.DefaultGitUserName,
+    ...
+})
+container := coreapi.Container{
+    Name:  cloneRefsName,
+    ...
+    Env:   env,
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>refs carry BaseSHA for presubmit/postsubmit, not for extra_refs</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/pjutil/pjutil.go#L128-L147">pkg/pjutil/pjutil.go:128-147</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/plugins/trigger/push.go#L51-L60">pkg/plugins/trigger/push.go:51-60</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/config/jobs.go#L709">pkg/config/jobs.go:709</a></code>
+</li>
+<li>excerpt:<pre><code>return prowapi.Refs{
+    Org:      org,
+    Repo:     repo,
+    BaseRef:  pr.Base.Ref,
+    BaseSHA:  baseSHA,
+    ...
+}
+...
+ExtraRefs []prowapi.Refs `json:&quot;extra_refs,omitempty&quot;`</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>config: accept SHA-256 base SHAs</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#1107
+</li>
+<li>relevance: Widens the length check to 40 or 64 characters and adds round-trip tests; open and mergeable.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>gangway: accept SHA-256 pull SHAs</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#1108
+</li>
+<li>relevance: Widens <code>Pull.Validate</code> to 40 or 64 hex characters and adds <code>TestPullValidate</code>; open and mergeable.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>deck: handle SHA-256 hashes in PR history</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#1109
+</li>
+<li>relevance: Widens <code>pullCommitRe</code> and the length checks and adds tests; open and mergeable.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Swept the repo for other 40-character assumptions (<code>{40}</code>, <code>len == 40</code>, <code>!= 40</code>, <code>[:40]</code>): only <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/config/config.go#L3569">pkg/config/config.go:3569</a>/3571</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/gangway/gangway.go#L606">pkg/gangway/gangway.go:606</a></code>, and <code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/cmd/deck/pr_history.go#L41">cmd/deck/pr_history.go:41</a>/74/77/174</code>. <code>pkg/plugins/dco/dco.go</code> truncates to 7 characters and is length-agnostic.
+</li>
+<li>Confirmed presubmit (<code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/pjutil/pjutil.go#L128">pkg/pjutil/pjutil.go:128</a></code>) and postsubmit (<code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/plugins/trigger/push.go#L51">pkg/plugins/trigger/push.go:51</a></code>) refs carry <code>BaseSHA</code>, so a length heuristic covers those paths.
+</li>
+<li>Confirmed periodics/<code>extra_refs</code> are typically <code>BaseRef</code>-only (<code><a href="https://github.com/kubernetes-sigs/prow/blob/89d1184d0ea38137a5df6d79f4d608a67325eda8/pkg/config/jobs.go#L709">pkg/config/jobs.go:709</a></code>; <code>PeriodicSpec</code> sets no primary <code>Refs</code>), the gap a length heuristic leaves open.
+</li>
+<li>git 2.56.1 behavior: <code>git init --object-format=sha1</code> is accepted; <code>git ls-remote --object-format</code> is not a real option; <code>git clone --bare</code> auto-detects a SHA-256 remote; <code>GIT_DEFAULT_HASH</code> is honored.
+</li>
+<li>Similar-issue searches (<code>sha256 clonerefs</code>, <code>clonerefs clone</code>, <code>object-format</code>): no duplicates. #872 (moved tag) and #1043 (blobless PR merge) are unrelated.
+</li>
+<li>Timeline cross-references: only #1107, #1108, #1109.
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Reply to the author accepting the direction and answering the two design questions below.
+</li>
+<li>Review and land #1107, #1108, #1109 — each is small, additive, test-covered, and independent of clonerefs.
+</li>
+<li>Ask for the clonerefs PR using the length heuristic plus an explicit <code>--object-format=sha1</code> default, with <code>TestCommandsForRefs</code> cases for 40- and 64-character SHAs.
+</li>
+<li>Prefer a <code>git ls-remote</code> auto-detect follow-up over adding a <code>Refs.ObjectFormat</code> field for periodics/<code>extra_refs</code>.
+</li>
+<li>Consider a shared 40/64-character helper to avoid duplicating the length checks across <code>pkg/config</code>, <code>pkg/gangway</code>, and <code>cmd/deck</code>.
+</li></ul>
+<h2>Advice</h2>
+<p>Advised 2026-12-05T23:36:03Z (based on triage 2026-12-05T22:02:47Z). Live check: issue still OPEN with only <code>kind/feature</code>, no new comments since triage; #1107/#1108/#1109 still open and mergeable, and #1109 is already APPROVED.</p>
+<ol>
+<li><strong>Merge the approved deck PR.</strong> #1109 has <code>reviewDecision: APPROVED</code> and is mergeable, so it can land without further review; it is display-only and independent of clonerefs.
+<pre><code>gh pr merge 1109 --repo kubernetes-sigs/prow --squash</code></pre> (Use the repo's configured merge method if it is not squash.)
+</li>
+<li><strong>Review the other two companion PRs.</strong> #1107 (config) and #1108 (gangway) are mergeable but have no review yet; each is small, additive, and test-covered, and neither depends on clonerefs.
+<pre><code>gh pr review 1107 --repo kubernetes-sigs/prow --approve
+gh pr review 1108 --repo kubernetes-sigs/prow --approve</code></pre>
+</li>
+<li><strong>Apply triage and area labels.</strong> Adds the accepted state and routes the clonerefs, Tide, gangway, and deck parts. <code>priority/backlog</code> is optional while SHA-256 is a GitHub preview and Git 3.0 is future.
+<pre><code>gh issue edit 1106 --repo kubernetes-sigs/prow \
+  --add-label &quot;triage/accepted,area/podutils/clonerefs,area/tide,area/gangway,area/deck&quot;</code></pre>
+</li>
+<li><strong>Answer the two design questions and ask for the clonerefs PR.</strong> This is the remaining work; the author offered to send it once the approach is confirmed.
+<pre><code>gh issue comment 1106 --repo kubernetes-sigs/prow --body-file - &lt;&lt;&#x27;EOF&#x27;
+&gt; *This was generated by AI during triage.*
+
+Thanks for the detailed report and reproducer — the clonerefs failure and the three companion PRs all look right.
+
+For the clonerefs part:
+
+1. Keep the length check for the initial PR (64-hex `BaseSHA`/pull `SHA` -&gt; `--object-format=sha256`) and leave `BaseRef`-only refs (periodics, `extra_refs`) unsupported for now. I&#x27;d prefer a follow-up that detects the format with `git ls-remote` over adding an `ObjectFormat` field to `Refs`, since that covers those refs without a new config/API surface.
+2. Yes, pass `--object-format=sha1` explicitly for the 40-char/no-SHA default, so a future Git default change does not break SHA-1 clones. Please note the minimum git version this relies on (`--object-format` is 2.29+).
+
+Could you send the clonerefs PR with `TestCommandsForRefs` cases for 40- and 64-character SHAs, and ideally an end-to-end clone against a local SHA-256 repo?
+
+Also: is SHA-256 support something you want in scope now, or should it wait for GitHub GA / Git 3.0?
+EOF</code></pre>
+</li>
+<li><strong>Optional: assign the author</strong> once they confirm they are taking the clonerefs PR.
+<pre><code>gh issue edit 1106 --repo kubernetes-sigs/prow --add-assignee thc1006</code></pre>
+</li></ol>
+<h2>Open questions</h2>
+<ul>
+<li>For clonerefs, do you want to keep the length check and leave <code>BaseRef</code>-only refs (periodics and <code>extra_refs</code>) unsupported for now, or cover them? I'd prefer <code>git ls-remote</code> detection over a new <code>Refs</code> field.
+</li>
+<li>Should clonerefs pin <code>--object-format=sha1</code> for 40-character/no-SHA refs to guard against Git 3.0 changing the default? If so, what minimum git version does Prow guarantee for clonerefs utility images?
+</li>
+<li>Is SHA-256 support in scope now, or should it wait for GitHub GA / Git 3.0?
+</li></ul>
+</main></body></html>

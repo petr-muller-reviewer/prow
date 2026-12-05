@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1110</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump the kubernetes group across 1 directory with 4 updates</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1110">kubernetes-sigs/prow#1110</a> · base <code>main</code> · head_sha <code>95915cef5a67</code> · reviewed_at <code>2026-12-05T21:52:23Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Merge as-is; both patch trains are behaviorally inert for us and carry no security content.</p>
+<p>The Kubernetes <code>v0.37.3</code> patch is a Go 1.27 preparation change (<code>vet: go fix -inline</code>) touching only <code>reflect.Ptr</code> → <code>reflect.Pointer</code> and <code>ioutil.ReadFile</code> → <code>os.ReadFile</code>; no API, behavior, or dependency changes. controller-runtime <code>v0.25.3</code> has three cherry-picks, none of which lands in code paths Prow exercises (the <code>PartialObjectMetadata</code> Delete fix is the only one near our usage, and Prow never constructs that type). Both releases have 10–20 days of soak, no OSV advisories at either old or new version, and <code>govulncheck -scan module</code> is clean at head.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>k8s.io/api</code>, <code>k8s.io/apimachinery</code>, <code>k8s.io/client-go</code> from <code>v0.37.2</code> to <code>v0.37.3</code> (patch).
+</li>
+<li>Bumps the indirect <code>k8s.io/streaming</code> from <code>v0.37.2</code> to <code>v0.37.3</code> (via <code>client-go/tools/remotecommand</code>).
+</li>
+<li>Bumps <code>sigs.k8s.io/controller-runtime</code> from <code>v0.25.2</code> to <code>v0.25.3</code> (patch).
+</li>
+<li>Touches only <code>go.mod</code> and <code>go.sum</code> — no project code, no <code>go</code> directive change (<code>go 1.26.9</code>).
+</li></ul>
+<h2>Findings</h2>
+<p>No findings.</p>
+<h2>Checked</h2>
+<ul>
+<li>Classification: dep-only; <code>git diff --stat</code> shows only <code>go.mod</code> (10 lines) and <code>go.sum</code> (20 lines).
+</li>
+<li>Freshness: <code>k8s.io/*</code> <code>v0.37.3</code> released 2026-11-25 (10 days), controller-runtime <code>v0.25.3</code> released 2026-11-15 (20 days); all real tags, no pseudo-versions.
+</li>
+<li>Vulnerabilities: OSV returns no advisories for either old or new version of all five modules; <code>govulncheck -scan module</code> at head returns <code>[]</code>.
+</li>
+<li>Kubernetes patch content: <code>kubernetes/{api,apimachinery,client-go,streaming}</code> compare <code>v0.37.2...v0.37.3</code> is <code>vet: go fix -inline</code> plus dependency-tag bumps — <code>reflect.Ptr</code>→<code>reflect.Pointer</code> (identical alias) in <code>apimachinery/third_party/forked/golang/reflect/deep_equal.go</code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/95915cef5a6709af1b980c9a77f6bcc5ac36561e/client-go/tools/clientcmd/api/helpers.go#L205">client-go/tools/clientcmd/api/helpers.go:205</a></code>, and <code>ioutil.ReadFile</code>→<code>os.ReadFile</code> in apitesting roundtrip code we do not import.
+</li>
+<li>controller-runtime <code>v0.25.3</code> cherry-picks: Windows <code>signalProcess</code> redeclaration in <code>pkg/envtest</code> (build portability only), <code>setup-envtest</code> dir mode <code>0755</code> (tooling only), and "Fix Delete of PartialObjectMetadata for kinds not in the scheme".
+</li>
+<li><code>PartialObjectMetadata</code> is not referenced anywhere in Prow (<code>grep -rn</code> zero hits); the <code>Delete</code> call sites in <code><a href="https://github.com/kubernetes-sigs/prow/blob/95915cef5a6709af1b980c9a77f6bcc5ac36561e/pkg/plank/reconciler.go#L526">pkg/plank/reconciler.go:526</a>,801,846</code> delete typed <code>Pod</code> objects, so that fix does not change our behavior.
+</li>
+<li>controller-runtime <code>go.mod</code> hash is unchanged between <code>v0.25.2</code> and <code>v0.25.3</code> — no transitive dependency movement.
+</li>
+<li>Import surface (blast radius, for context): <code>k8s.io/api</code> 293 files, <code>k8s.io/apimachinery</code> 284, <code>k8s.io/client-go</code> 76, <code>sigs.k8s.io/controller-runtime</code> 55, <code>k8s.io/streaming</code> 0 direct imports.
+</li>
+<li><code>go build ./...</code> passes at head with Go 1.26.11.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>None blocking. If you want an extra safety net beyond patch-level semantics, confirm the dependabot PR's own CI run is green before merge.
+</li></ul>
+<h2>Dependency followups</h2>
+<p>No improvement opportunities identified for this bump.</p>
+<p>Examined (PR #1110, open; base <code>main</code>, head <code>95915cef5</code>):</p>
+<ul>
+<li><code>k8s.io/api</code>, <code>k8s.io/apimachinery</code>, <code>k8s.io/client-go</code>, <code>k8s.io/streaming</code> <code>v0.37.2 → v0.37.3</code> (direct, except <code>streaming</code> indirect): the staging-repo diff is only <code>vet: go fix -inline</code> (<code>reflect.Ptr</code> → <code>reflect.Pointer</code>, <code>ioutil.ReadFile</code> → <code>os.ReadFile</code>) plus dependency tag bumps — no deprecations, no new APIs we could adopt. The Kubernetes <code>v1.37.3</code> release notes list bug fixes only in <code>kubelet</code>/<code>kubeadm</code>/<code>scheduler</code>/<code>kube-proxy</code>/kubectl, none of which Prow imports; its "Dependencies" section reports nothing added, changed, or removed.
+</li>
+<li><code>sigs.k8s.io/controller-runtime</code> <code>v0.25.2 → v0.25.3</code> (direct): three cherry-picks, all bug fixes (Windows <code>signalProcess</code> compile, <code>setup-envtest</code> dir mode <code>0755</code>, <code>Delete</code> of <code>PartialObjectMetadata</code> for kinds not in the scheme). No deprecation or new API, and Prow never constructs <code>PartialObjectMetadata</code> (<code>grep</code> zero hits), so there is nothing to migrate.
+</li>
+<li>No transitive dependency version moved between the two tags (<code>controller-runtime</code>'s <code>go.mod</code> hash is unchanged and no other <code>go.sum</code> module lines changed), so no transitive changelog applies.
+</li></ul>
+</main></body></html>

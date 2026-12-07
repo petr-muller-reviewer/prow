@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1108</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>gangway: accept SHA-256 pull SHAs</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1108">kubernetes-sigs/prow#1108</a> · base <code>main</code> · head_sha <code>2ece46cf6f44</code> · reviewed_at <code>2026-12-05T23:53:46Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve — the change is correct, minimal, and backed by a regression test that fails on <code>main</code>.</p>
+<p><code>Pull.Validate</code> previously rejected any SHA that was not exactly 40 lowercase hex characters, so gangway could not create jobs against SHA-256 repositories (issue #1106). Widening the pattern to admit 40 or 64 characters is the right fix at this layer, and <code>BaseSha</code> already only requires non-empty. The residual clonerefs inability to clone SHA-256 repositories is a separate component and is correctly left out of scope, with the caveat noted in the PR body.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Changes gangway's <code>(*Pull).Validate</code> regex from <code>^[0-9a-f]{40}$</code> to <code>^[0-9a-f]{40}([0-9a-f]{24})?$</code>, accepting SHA-1 and SHA-256 pull SHAs.
+</li>
+<li>Leaves the <code>BaseSha</code> non-empty-only check alone, which already admits 64-character values.
+</li>
+<li>Adds <code>pkg/gangway/gangway_test.go</code>, the package's first test, with a table covering valid 40/64-char SHAs and invalid empty, short, 48, 63, 65 and uppercase values.
+</li>
+<li>Documents in the PR body that clonerefs still cannot clone SHA-256 repositories (#1106).
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>Regex is recompiled on every call</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L604-L606">pkg/gangway/gangway.go:604-606</a></code>
+</li>
+<li>concern: <code>regexp.MustCompile</code> runs on each <code>Validate()</code> call, i.e. once per <code>CreateJobExecution</code> request and per pull. The previous code had the same shape, so this is pre-existing rather than introduced, but the line is being touched anyway and hoisting it to a package-level <code>var pullShaRegexp = regexp.MustCompile(...)</code> is a one-line improvement.
+</li>
+<li>excerpt:<pre><code>func (pull *Pull) Validate() error {
+    // Commit SHA must be a 40-character (SHA-1) or 64-character (SHA-256) hex string.
+    var validSha = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Unused capture group in the regex</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L606">pkg/gangway/gangway.go:606</a></code>
+</li>
+<li>concern: <code>([0-9a-f]{24})?</code> is a capturing group that nothing reads; <code>(?:[0-9a-f]{24})?</code> or an explicit alternation <code>^(?:[0-9a-f]{40}|[0-9a-f]{64})$</code> states "40 or 64 characters" more directly. Behaviour is identical.
+</li>
+<li>excerpt:<pre><code></code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Error message does not state the accepted lengths</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L607-L609">pkg/gangway/gangway.go:607-609</a></code>
+</li>
+<li>concern: A caller sending a 48- or 65-character SHA gets back only the offending value. Naming the expected formats would make the rejection self-explanatory, e.g. <code>pull: invalid SHA: %q (want 40 or 64 lowercase hex characters)</code>. Optional.
+</li>
+<li>excerpt:<pre><code>if !validSha.MatchString(pull.Sha) {
+    return fmt.Errorf(&quot;pull: invalid SHA: %q&quot;, pull.Sha)
+}</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Regex semantics: <code>^[0-9a-f]{40}([0-9a-f]{24})?$</code> matches exactly 40 or 64 lowercase hex characters and nothing in between; the table test exercises 40, 64, 48, 63, 65, empty and uppercase inputs.
+</li>
+<li>Regression value: substituting <code>upstream/main</code>'s <code>gangway.go</code> makes <code>TestPullValidate</code> fail on the 64-character case; the PR version passes.
+</li>
+<li>Downstream flow: <code>pull.Sha</code> is copied unchanged into <code>refs.Pulls[].SHA</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L396">pkg/gangway/gangway.go:396</a></code>), and <code>validateRefs</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L853">pkg/gangway/gangway.go:853</a></code>) only requires non-empty <code>BaseSHA</code>/<code>Pulls</code> — no further 40-character check in the gangway path.
+</li>
+<li><code>BaseSha</code> needs no change: <code>Refs.Validate</code> only checks non-empty (<code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L591">pkg/gangway/gangway.go:591</a></code>).
+</li>
+<li>Verification: <code>go test ./pkg/gangway/</code> passes, <code>go vet ./pkg/gangway/</code> reports nothing, <code>golangci-lint run ./pkg/gangway/...</code> reports 0 issues, <code>gofmt -l pkg/gangway/</code> is clean.
+</li>
+<li>The new test file's license header matches the repo convention.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Is the PR-body caveat plus #1106 sufficient documentation for "jobs created this way still fail in clonerefs", or would a code comment near <code>Validate</code> help future readers?
+</li>
+<li>Any objection to hoisting the regex to package scope and naming the accepted lengths in the error message in this same PR?
+</li></ul>
+<h2>Followups</h2>
+<p>Recorded 2026-12-05 against kubernetes-sigs/prow#1108 (open, approved, not yet merged; head <code>2ece46cf6</code>). If the PR has merged by the time a followup runs, take <code>main</code> where that commit landed as the base. Tally: 3 accepted (2 deliver, 1 probe), 0 skipped.</p>
+<p>Note: sibling SHA-256 work for <code>pkg/config</code> already exists as PR #1107, and clonerefs/deck are tracked in issue #1106 — none of that is duplicated below.</p>
+<h3>cleanup: hoist and tighten the SHA regex</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L604-L609">pkg/gangway/gangway.go:604-609</a></code>
+</li>
+<li>necessity: could
+</li>
+<li>mode: deliver
+</li>
+<li>source: unaddressed REVIEW.md nits
+<pre><code>In kubernetes-sigs/prow, following PR #1108 &quot;gangway: accept SHA-256 pull SHAs&quot; (merged to main; if not yet merged, branch sha256-gangway), do the following.
+
+Task:
+- In pkg/gangway/gangway.go, add a package-level regex following the repo convention for package-level regexes (see pkg/pjutil/filter.go:30), e.g.:
+  var pullShaRegexp = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+- Replace the in-function `var validSha = regexp.MustCompile(...)` in `(*Pull).Validate` with the package-level var.
+- Make the error name the accepted formats while keeping the existing prefix:
+  return fmt.Errorf(&quot;pull: invalid SHA %q: want 40 or 64 lowercase hex characters&quot;, pull.Sha)
+  (The current message is not matched anywhere in the repo, so changing it is safe.)
+
+Acceptance criteria:
+- `go test ./pkg/gangway/` passes, including TestPullValidate.
+- `go vet ./pkg/gangway/`, `golangci-lint run ./pkg/gangway/...` and `gofmt -l pkg/gangway/` are clean.
+- The regex accepts exactly 40 or 64 lowercase hex characters and rejects everything else.
+
+Scope guard:
+- No behaviour change beyond the error text.
+- Do not touch BaseSha validation, test semantics, clonerefs, deck, pkg/config, or other components of issue #1106.</code></pre>
+</li></ul>
+<h3>tests: exercise the real request path and refs round-trip with SHA-256</h3>
+<ul>
+<li>where: <code>pkg/gangway/gangway_test.go</code>, FIXME at <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L366">pkg/gangway/gangway.go:366</a></code>
+</li>
+<li>necessity: should
+</li>
+<li>mode: probe
+</li>
+<li>source: uncovered user-visible path; pre-existing FIXME in the touched file
+<pre><code>Mode: probe (throwaway tests; the deliverable is any real bug fix, never the tests).
+
+In kubernetes-sigs/prow, following PR #1108 &quot;gangway: accept SHA-256 pull SHAs&quot; (merged to main; if not yet merged, branch sha256-gangway):
+
+Task:
+- Add throwaway tests in pkg/gangway/gangway_test.go (package gangway) that exercise:
+  1. `(*Refs).Validate` and `(*CreateJobExecutionRequest).Validate` for a presubmit request whose Pull.Sha is a valid 64-character SHA-256 value (must be accepted), a valid 40-character value, and rejected lengths (empty, 39, 41, 48, 63, 65). This is the actual entry point that produced the &quot;pull: invalid SHA&quot; error.
+  2. `ToCrdRefs` -&gt; `FromCrdRefs` round-trip on a Refs value containing a 64-character Pull.Sha and a 64-character BaseSha, asserting no field is lost or altered (the FIXME at pkg/gangway/gangway.go:366).
+- Run the tests and triage every failure: is it a real implementation bug (e.g. a validation rule that still rejects 64-character SHAs, or a conversion that drops a field) or a wrong expectation in the probe? Apply only the minimal fix for a real bug.
+
+Acceptance criteria:
+- Every listed behaviour is exercised.
+- Each failure is classified with evidence.
+- If no real bug is found, leave the tree with no changes (remove probe tests you added as new files).
+
+Scope guard:
+- Delete the probe tests before finishing; do not submit them.
+- Do not fix style, naming, or unrelated code.
+- Report the failing case for each real bug found so it can be turned into a regression test.</code></pre>
+</li></ul>
+<h3>tech-debt: one SHA validator for pull and base SHAs</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2ece46cf6f44297e7798b27d393a56f8ec6ede23/pkg/gangway/gangway.go#L591">pkg/gangway/gangway.go:591</a>,604-609</code>
+</li>
+<li>necessity: could
+</li>
+<li>mode: deliver
+</li>
+<li>source: asymmetry left behind by the PR
+<pre><code>In kubernetes-sigs/prow, following PR #1108 &quot;gangway: accept SHA-256 pull SHAs&quot; (merged to main; if not yet merged, branch sha256-gangway), do the following.
+
+Task:
+- Extract an unexported `validateSHA(s string) error` in pkg/gangway/gangway.go that accepts exactly 40 or 64 lowercase hex characters. Reuse the package-level regex from the regex-cleanup followup if it has landed; otherwise create it.
+- Use it from `(*Pull).Validate` for `pull.Sha`, preserving the `pull: invalid SHA` error prefix.
+- In `(*Refs).Validate`, after the existing non-empty check for `BaseSha`, call the same helper and wrap the error as `gitRefs: invalid BaseSha: %s`. Keep the distinct &quot;gitRefs: BaseSha cannot be empty&quot; message for the empty case.
+- Add table cases to pkg/gangway/gangway_test.go for a valid 64-character BaseSha and rejected values.
+
+Acceptance criteria:
+- `Pull.Sha` and `BaseSha` share one validation rule; no duplicated regex.
+- `go test ./pkg/gangway/`, `go vet ./pkg/gangway/`, `golangci-lint run ./pkg/gangway/...` and `gofmt -l pkg/gangway/` are clean.
+- Empty BaseSha still returns &quot;gitRefs: BaseSha cannot be empty&quot;.
+
+Scope guard:
+- This is a behaviour change: clients sending a non-SHA BaseSha will now be rejected. Call that out in the PR description so it gets a compatibility decision.
+- Do not alter the pull-SHA acceptance rules, and do not touch clonerefs, deck, pkg/config, or other components of issue #1106.</code></pre>
+</li></ul>
+</main></body></html>

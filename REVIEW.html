@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1117</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>config: allow job configs with differing prow_ignored values</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1117">kubernetes-sigs/prow#1117</a> · base <code>main</code> · head_sha <code>f0e7bf5b337f</code> · reviewed_at <code>2026-12-05T00:44:24Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve with non-blocking suggestions. This is a correct, low-risk bug fix: it turns the #1059 <code>prow_ignored</code> conflict error into a deterministic first-wins merge over an opaque field that no Prow controller reads.</p>
+<p>The change replaces the three-way <code>prow_ignored</code> switch (and its <code>bytes.Equal</code> conflict error) in <code>mergeJobConfigs</code> with "keep <code>a</code>, else take <code>b</code>". Because <code>mergeJobConfig</code> passes the main Prow config as <code>a</code>, the main config wins over job configs; because <code>readFile</code> passes the accumulated config as <code>a</code>, earlier files win over later ones. Tests cover both, under <code>Load</code> and <code>LoadStrict</code>, and <code>go test ./pkg/config/</code>, <code>go vet</code>, and <code>gofmt</code> are clean. Deployment risk is LOW: this is a monotonic error-to-success relaxation with no schema or struct-tag change. The only follow-ups are documentation and observability, flagged independently by multiple reviewers, and none block merge.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Replaces <code>mergeJobConfigs</code>' three-way <code>prow_ignored</code> switch and conflict error with a nil-fallback that keeps <code>a</code>'s value when set.
+</li>
+<li>Establishes precedence: main Prow config beats job configs; among job config files, the first in path order wins.
+</li>
+<li>Migrates the two "conflict" tests to assert value preservation and adds a three-file differing-values case.
+</li>
+<li>Keeps #1059's single-file <code>prow_ignored</code>/<code>decorate_all_jobs</code> preservation and duplicate-preset rejection.
+</li>
+<li>Nets a small deletion; no config schema, struct tag, or generated-code changes.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Document the first-wins precedence on the exported field</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/f0e7bf5b337f2dcc2032248a7ef2380e3ac8fe18/pkg/config/config.go#L141-L143">pkg/config/config.go:141-143</a></code>
+</li>
+<li>concern: The exported <code>JobConfig.ProwIgnored</code> doc only explains unknown-field validation; the new merge precedence lives solely in an unexported helper. Add a line stating that when merging, the first non-nil value wins (main config beats job configs). Flagged by Code Quality and Maintainability.
+</li>
+<li>excerpt:<pre><code>// ProwIgnored is a well known, unparsed field where non-Prow fields can
+// be defined without conflicting with unknown field validation.
+ProwIgnored *json.RawMessage `json:&quot;prow_ignored,omitempty&quot;`</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Make the helper comment name <code>a</code> and the reason</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/f0e7bf5b337f2dcc2032248a7ef2380e3ac8fe18/pkg/config/config.go#L2078-L2081">pkg/config/config.go:2078-2081</a></code>
+</li>
+<li>concern: "the first value is kept" doesn't say that "first" means argument <code>a</code>, so a future caller reversing arguments would silently change which block survives. State that <code>a</code> wins and briefly say why (per-file generator blocks; Prow doesn't interpret the field, so only one needs to survive). Flagged by Maintainability; the precedence ambiguity also noted by Code Quality.
+</li>
+<li>excerpt:<pre><code>// mergeJobConfigs combines jobs and presets and rejects duplicate preset labels.
+// Any input can enable decoration by default for the combined config. Ignored
+// metadata is opaque and may differ between inputs, in which case the first
+// value is kept.
+func mergeJobConfigs(a, b JobConfig) (JobConfig, error) {</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Log when a differing <code>prow_ignored</code> is discarded</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/f0e7bf5b337f2dcc2032248a7ef2380e3ac8fe18/pkg/config/config.go#L2117-L2121">pkg/config/config.go:2117-2121</a></code>
+</li>
+<li>concern: When <code>a</code> and <code>b</code> both set <code>prow_ignored</code> to different values, <code>b</code>'s block is dropped with no trace. Harmless today since nothing reads the field, but a trace/debug log would make a future "my block disappeared" diagnosable at negligible cost. Flagged by Maintainability and Deployment Risk.
+</li>
+<li>excerpt:<pre><code>c.DecorateAllJobs = a.DecorateAllJobs || b.DecorateAllJobs
+c.ProwIgnored = a.ProwIgnored
+if c.ProwIgnored == nil {
+    c.ProwIgnored = b.ProwIgnored
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Cover differing values with the <code>fileFirst</code> variant</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/f0e7bf5b337f2dcc2032248a7ef2380e3ac8fe18/pkg/config/config_test.go#L3930">pkg/config/config_test.go:3930</a>,3995-3999</code>
+</li>
+<li>concern: The new "differing ignored metadata keeps the first value" case only exercises directory-first ordering. Pairing it with <code>fileFirst</code> would lock in that path order, not input kind, decides the winner. Minor coverage gap; the behavior itself is correct.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Traced precedence: <code>mergeJobConfig</code> passes the main config as <code>a</code>; <code>readFile</code> passes the accumulated config as <code>a</code>; <code>filepath.Walk</code> visits files in lexical order.
+</li>
+<li><code>ProwIgnored</code> is an opaque <code>*json.RawMessage</code> escape hatch for <code>DisallowUnknownFields</code>; no Prow controller reads it (only merge/copy, deepcopy generation, tests).
+</li>
+<li>In-repo <code>.prow.yaml</code>: <code>ProwYAML.ProwIgnored</code> is a separate struct not routed through <code>mergeJobConfigs</code>; unchanged by this PR.
+</li>
+<li><code>go test ./pkg/config/ -count=1</code> passes; <code>go vet ./pkg/config/</code> and <code>gofmt -l</code> are clean.
+</li>
+<li><code>TestLoadJobConfigSettings</code> runs every case under both <code>Load</code> and <code>LoadStrict</code> (<a href="https://github.com/kubernetes-sigs/prow/blob/f0e7bf5b337f2dcc2032248a7ef2380e3ac8fe18/config_test.go#L4210-L4216">config_test.go:4210-4216</a>).
+</li>
+<li><code>bytes</code>/<code>errors</code> imports remain used elsewhere; no leftover references to the removed conflict error.
+</li>
+<li>Deployment: no breaking changes or migrations; rollback caveat is that reverting past this commit reintroduces #1059's conflict error.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Should <code>checkconfig</code> surface differing <code>prow_ignored</code> values as a warning rather than silently keeping the first, for teams that want drift detection?
+</li></ul>
+</main></body></html>

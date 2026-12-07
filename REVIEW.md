@@ -1,15 +1,15 @@
 ---
 pr: kubernetes-sigs/prow#1001
 title: "docs: generate the metrics reference from Go declarations"
-head_sha: 5170fab228686fa1768bdfc188d37a79986d99f3
+head_sha: 776fa0fffcad88dd8b9c0340da0551c28f8c70d5
 base: main
-reviewed_at: 2026-12-02T13:47:44Z
+reviewed_at: 2026-12-07T11:45:51Z
 verdict: request-changes
 gate:
   decision: hold
-  gated_at: 2026-12-02T14:23:57Z
-  gated_head_sha: 5170fab228686fa1768bdfc188d37a79986d99f3
-  reviewed_head_sha: 5170fab228686fa1768bdfc188d37a79986d99f3
+  gated_at: 2026-12-07T11:47:24Z
+  gated_head_sha: 776fa0fffcad88dd8b9c0340da0551c28f8c70d5
+  reviewed_head_sha: 776fa0fffcad88dd8b9c0340da0551c28f8c70d5
 refresh_log:
   - old_sha: 7a209d855110d9c9a13b66c418a93d2cdd29c75e
     new_sha: 7a209d855110d9c9a13b66c418a93d2cdd29c75e
@@ -27,6 +27,10 @@ refresh_log:
     new_sha: 5170fab228686fa1768bdfc188d37a79986d99f3
     at: 2026-12-02T13:47:44Z
     summary: "Help-text requirement implemented with missing/empty/whitespace validation, two declarations described, tests added, and docs regenerated; required codegen check now fails against the advanced base."
+  - old_sha: 5170fab228686fa1768bdfc188d37a79986d99f3
+    new_sha: 776fa0fffcad88dd8b9c0340da0551c28f8c70d5
+    at: 2026-12-07T11:45:51Z
+    summary: "Rebased onto 27c2bdc and regenerated the metrics page; the stale-base finding is resolved, while the operator-context should-fix remains."
 ---
 
 # Review
@@ -35,13 +39,13 @@ refresh_log:
 
 **Decision: hold**
 
-The help-text concern is addressed at `5170fab228686fa1768bdfc188d37a79986d99f3`: the generator rejects absent or blank help, both previously silent metrics now have descriptions, and the tests cover missing, empty, and whitespace-only values. The replacement documentation still loses operator-facing context from the handcrafted page, however, and the generated page was produced from the older `61402617b` tree while the PR base is now `14b3a13`. Hold until the page is regenerated against the current base and the operator-context losses are restored or explicitly accepted by a maintainer.
+The help-text concern is addressed and the generated page is now current after the rebase onto `27c2bdc`. The remaining gating concern is the unaddressed operator-context loss in `site/content/en/docs/metrics/_index.md`: Tide descriptions are less precise than the handcrafted table, component mappings are gone, and `prow_config_static_job_definition` is absent from the generated table despite being declared with a Gauge type and `type` label. Hold until that information is restored or a maintainer explicitly accepts the documentation regression.
 
 ### Findings disposition
 
-- **Addressed — REVIEW.md, “Require help text for every generated metric row”** (`hack/gen-prow-documented/metrics.go:304-312`): `parseMetric` now returns `empty metric help` for missing, empty, or whitespace-only `Help`; `pkg/jira/metrics.go:33` and `pkg/metrics/prowjobs/collector.go:118` declare descriptions; the generated rows are populated.
 - **Not addressed — REVIEW.md, “Preserve operator context from the handcrafted reference”** (`site/content/en/docs/metrics/_index.md:121`): The generated Tide descriptions are materially less precise than the replaced handcrafted rows, and the `prow_config_static_job_definition` row is still absent even though `pkg/config/agent.go:34` declares a Gauge with a `type` label. Recommended disposition: hold; restore the richer wording and metric metadata, or record maintainer acceptance of the loss.
-- **Borderline — REVIEW.md, “Regenerate the metrics reference against the current base”** (`site/content/en/docs/metrics/_index.md`): The branch is based on `61402617b`, while the PR base has advanced to `14b3a13`; the committed generated page therefore reflects the older tree. Recommended disposition: rebase and regenerate before merge; this is a mechanical freshness issue, not an architectural risk.
+- **Addressed — REVIEW.md, “Require help text for every generated metric row”** (`hack/gen-prow-documented/metrics.go:304-312`): `parseMetric` now rejects missing, empty, or whitespace-only `Help`; `pkg/jira/metrics.go:33` and `pkg/metrics/prowjobs/collector.go:118` declare descriptions; the generated rows are populated.
+- **Addressed — REVIEW.md, “Regenerate the metrics reference against the current base”**: The branch is based on `27c2bdc`, and the regenerated page includes the updated `prow_configmap_size_bytes` source link.
 
 ### Independent merge risk
 
@@ -53,11 +57,10 @@ The help-text concern is addressed at `5170fab228686fa1768bdfc188d37a79986d99f3`
 ### Gating list
 
 - Unaddressed should-fix in `site/content/en/docs/metrics/_index.md`: restore Tide interpretation details, component mappings, and static-job metric metadata, or obtain explicit acceptance.
-- Generated page is based on `61402617b` rather than the current `14b3a13` base; rebase and regenerate it before merge.
 
 ## Verdict
 
-Request changes. The previously blocking help-text issue is resolved at `5170fab228686fa1768bdfc188d37a79986d99f3`, but regeneration now fails the required codegen check against the advanced base. A follow-up comparison also found that the replacement still loses operator context from the handcrafted reference. Deployment risk is low because the change affects documentation tooling and generated docs, not deployed Prow behavior.
+Request changes. The help-text issue is resolved, and the generated page has been refreshed after rebasing onto `27c2bdc`. The remaining should-fix is operator context lost from the handcrafted reference. Deployment risk is low because the change affects documentation tooling and generated docs, not deployed Prow behavior.
 
 ## What this PR does
 
@@ -83,11 +86,13 @@ Request changes. The previously blocking help-text issue is resolved at `5170fab
 - The help-text finding is addressed: the generator rejects missing, empty, and whitespace-only help; `jira_request_duration_seconds` and `prow_job_runtime_seconds` gained descriptions; regenerated rows show both. Tests add all three rejection cases.
 - @Prucek replied “Updated, thanks!” and submitted a COMMENTED review at `2026-12-02T12:44:19Z`. The required `pull-prow-verify-lint` check then failed at `12:46:55Z` with “out of date codegen files,” and @petr-muller repeated that at `13:36:40Z`.
 
-## Findings
+**Since previous review (2026-12-07):**
 
-### [blocking] Regenerate the metrics reference against the current base
-- where: `site/content/en/docs/metrics/_index.md`, `hack/make-rules/verify/codegen.sh:25`
-- concern: The required `pull-prow-verify-lint` job fails at `5170fab` with “out of date codegen files.” The commit is based on `61402617b`, but the PR base is now `14b3a13`; source links and metric content can drift when `main` moves. Rebase and run `make update-codegen`, then push the regenerated page so the verifier is green.
+- The head moved from `5170fab228686fa1768bdfc188d37a79986d99f3` to `776fa0fffcad88dd8b9c0340da0551c28f8c70d5` by rebasing the single feature commit onto `27c2bdc`.
+- The regenerated page changed by one line: `prow_configmap_size_bytes` now links to `pkg/plugins/plugins.go#L580`, reflecting the rebased source.
+- No issue comments, inline comments, or reviews were added since the previous refresh.
+
+## Findings
 
 ### [should-fix] Preserve operator context from the handcrafted reference
 - where: `site/content/en/docs/metrics/_index.md:11`, `site/content/en/docs/metrics/_index.md:121`, `site/content/en/docs/metrics/_index.md:157`
@@ -99,6 +104,10 @@ Request changes. The previously blocking help-text issue is resolved at `5170fab
 
 ## Resolved
 
+### Regenerate the metrics reference against the current base
+- resolved in: `776fa0fffcad88dd8b9c0340da0551c28f8c70d5`
+- note: The feature commit was rebased onto `27c2bdc` and the generated page was refreshed; the only change from the previous head is the updated `prow_configmap_size_bytes` source link.
+
 ### Require help text for every generated metric row
 - resolved in: `5170fab228686fa1768bdfc188d37a79986d99f3`
 - note: `parseMetric` now returns `empty metric help` for missing, empty, or whitespace-only `Help`. `pkg/jira/metrics.go` and `pkg/metrics/prowjobs/collector.go` declare descriptions, the regenerated rows contain them, and tests cover all three rejection cases.
@@ -106,6 +115,7 @@ Request changes. The previously blocking help-text issue is resolved at `5170fab
 ## Checked
 
 - The `8c27c2d..5170fab` diff was inspected directly: 57 insertions and 2 deletions across the parser, tests, two metric declarations, and the generated page.
+- The rebased head still changes the same seven files against `27c2bdc` (1,046 insertions, 59 deletions); comparing it with `5170fab` shows only the base update and one regenerated metrics link.
 - Static aliases, constructor variants, runtime HTTP helper exclusions, sorting, source links, and codegen check integration were reviewed.
 - Tests cover aliases, dynamic definitions, escaping, markers, idempotent generation, and missing/empty/whitespace help; `go test ./hack/gen-prow-documented` passes locally.
 - Deployment review found no configuration, dependency, or resource changes; the two runtime-source edits only add metric help text, so deployment risk is low.
@@ -115,3 +125,102 @@ Request changes. The previously blocking help-text issue is resolved at `5170fab
 ## Open questions
 
 - Should the extractor's supported static declaration forms be documented so maintainers know how to extend it when new metric declaration patterns appear?
+
+## Followups
+
+Accepted 3 followups; 0 skipped. Followup 1 is the current `/review:gate` hold for PR #1001.
+
+### should: Restore operator context in the generated metrics reference
+- category: docs
+- where: `site/content/en/docs/metrics/_index.md:121`, `pkg/tide/tide.go:304-352`, `pkg/config/agent.go:34`
+- necessity: should
+- mode: deliver
+- source: REVIEW.md, “[should-fix] Preserve operator context from the handcrafted reference”
+- why: This is the only unresolved review finding and drives the gate hold. Merging without it permanently drops Tide semantics, component ownership guidance, and the static-job metric metadata.
+
+```text
+In kubernetes-sigs/prow, following PR #1001 — "docs: generate the metrics reference from Go declarations" — restore the operator-facing context lost when the handcrafted metrics table was replaced by generated output.
+
+Context:
+- The generated Tide rows at site/content/en/docs/metrics/_index.md:121 and nearby lose details from the handcrafted table: tide_query_duration_seconds no longer mentions pagination; tide_query_prs_returned no longer mentions partial results; tide_query_errors_total no longer mentions partial-result queries; tide_pool_completeness_ratio no longer explains the latest nonempty search cycle.
+- The handcrafted table mapped metrics to components such as Hook and Plank/Jenkins-Operator; the generated table links only to source packages.
+- prow_config_static_job_definition is declared at pkg/config/agent.go:34 via prometheus.NewDesc as a Gauge with a type label, but it is absent from the generated table.
+
+Task:
+1. Update the Tide Help strings in pkg/tide/tide.go to preserve the more precise semantics from the handcrafted page, then regenerate the metrics reference.
+2. Add durable component ownership guidance around the generated table so readers can still map metrics to Hook, Plank/Jenkins-Operator, and other components.
+3. Document prow_config_static_job_definition with its Gauge type and type label, either in a dedicated note outside the generated block or by extending extraction. Keep the generated-section markers intact.
+
+Acceptance criteria:
+- The regenerated page includes the richer Tide wording.
+- Component ownership context is present and consistent with the handcrafted table.
+- prow_config_static_job_definition documents both its Gauge type and type label.
+- Running the repository's metrics generation and verification leaves no diff.
+
+Scope guard:
+- Do not change metric behavior, names, or labels.
+- Do not make unrelated generator refactors.
+- Do not re-litigate the PR review.
+```
+
+### could: Teach gen-prow-documented to extract `prometheus.NewDesc`
+- category: tech-debt
+- where: `hack/gen-prow-documented/metrics.go`, `hack/gen-prow-documented/metrics_test.go`, `pkg/config/agent.go:34`
+- necessity: could
+- mode: deliver
+- source: REVIEW.md, “[should-fix] Preserve operator context from the handcrafted reference”; Open question about supported declaration forms
+- why: The extractor currently recognizes only Counter/Gauge/Histogram/Summary constructors, so collector metrics declared with NewDesc are silently skipped. Documenting the static-job metric by hand fixes today's gap but leaves the same hole for future collectors.
+
+```text
+In kubernetes-sigs/prow, following PR #1001 — "docs: generate the metrics reference from Go declarations" — extend hack/gen-prow-documented to recognize collector-style prometheus.NewDesc declarations and include them in site/content/en/docs/metrics/_index.md.
+
+Context:
+- pkg/config/agent.go:34 declares prow_config_static_job_definition via prometheus.NewDesc(name, help, []string{"type"}, nil).
+- The extractor currently visits only NewCounter, NewGauge, NewHistogram, and NewSummary constructor calls, so this metric is skipped.
+- NewDesc does not encode whether the metric is a Gauge, Counter, or Histogram, so the generator needs an explicit, maintainable way to determine the type instead of guessing.
+
+Task:
+1. Extend the AST parsing in hack/gen-prow-documented/metrics.go to recognize prometheus.NewDesc, including package aliases and resolvable factory forms.
+2. Define how the generator determines metric type for NewDesc declarations. Prefer a small explicit metadata or registration mechanism over inference. If the type cannot be determined reliably, fail with a clear error or document and skip the metric rather than emitting a misleading row.
+3. Add table-driven tests in metrics_test.go covering name, help, labels, aliases, type resolution, and unsupported forms.
+4. Regenerate the metrics page and confirm prow_config_static_job_definition appears with the correct Gauge type and type label.
+
+Acceptance criteria:
+- The new tests pass.
+- The regenerated page includes prow_config_static_job_definition with correct type and labels.
+- Metrics generation and verification produce no diff.
+- Runtime metric behavior is unchanged.
+
+Scope guard:
+- Do not change Prometheus collector behavior or metric names.
+- Do not redesign unrelated parser forms or the documentation layout.
+- Keep the change focused on NewDesc and its type metadata.
+```
+
+### could: Document gen-prow-documented supported forms and extension path
+- category: docs
+- where: `hack/gen-prow-documented/`
+- necessity: could
+- mode: deliver
+- source: REVIEW.md, Open questions
+- why: Maintainers have no guide to which Prometheus declaration forms the extractor understands or how to extend it. That gap becomes more visible as explicit type metadata is added for NewDesc support.
+
+```text
+In kubernetes-sigs/prow, following PR #1001 — "docs: generate the metrics reference from Go declarations" — document how hack/gen-prow-documented extracts metrics and how maintainers should extend it.
+
+Task:
+1. Add a concise maintainer-facing README.md under hack/gen-prow-documented/.
+2. Document the generated page and markers, the generation/verification commands, supported import and constructor forms, how aliases and factory calls are resolved, how metric type is determined, and unsupported forms such as dot imports or non-literal options.
+3. Describe the exact steps for adding support for a new Prometheus declaration form: where the AST visitor and parser live, what tests to add, how to update type metadata, and how to regenerate and verify the page.
+4. Write the document against the codebase at execution time. If NewDesc support has not landed yet, list it as unsupported and note the planned extension instead of documenting behavior that does not exist.
+
+Acceptance criteria:
+- A maintainer can follow the document to add a new supported declaration form.
+- Every referenced command and path exists in the repository.
+- The documented supported/unsupported forms match the implementation.
+
+Scope guard:
+- Do not change extractor behavior in this followup.
+- Do not duplicate the full generated metrics table in the document.
+- Keep the guide maintainer-focused and concise.
+```

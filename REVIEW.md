@@ -74,3 +74,36 @@ Since previous review:
 
 - The PR body still says "Preserve the first parsed config and merge only subsequent files", which describes the previous revision. Please update it to the new rule (decoration ORs across inputs; `prow_ignored` must agree) and mention the new conflict error.
 - `decorate_all_jobs` is OR-merged, so one `true` anywhere enables decoration for all jobs and `false` cannot override it. That is documented in the function comment; worth stating in the PR body now that it applies across multiple job config paths.
+
+## Followups
+
+### tech-debt: Remove the hand-copied `JobConfig` field list and guard future drops
+- Mode: deliver
+- Necessity: should
+- Where: `pkg/config/config.go:2058-2075`, `pkg/config/config.go:2083-2131`, `pkg/config/config_test.go`
+- Why: The dropped-settings bug fixed by #1059 came from `mergeJobConfig` rebuilding a `JobConfig` from a hand-picked field list. The fix added two fields by hand in two places; a future JSON-visible field would be dropped the same way.
+- Context: PR #1117 (`b3f1f71ed`, merged after #1059) changed differing `prow_ignored` values from an error to first-wins; keep that policy.
+
+```text
+In kubernetes-sigs/prow, following PR #1059 ("config: preserve single-file job configuration settings", merged as c761606b485c87f80bfe96823e4231223e616f57), harden the job config merge so a future JobConfig field cannot be silently dropped.
+
+Background: `(*Config).mergeJobConfig` in `pkg/config/config.go` currently builds a `JobConfig` literal containing only Presets, PresubmitsStatic, PostsubmitsStatic, Periodics, DecorateAllJobs, and ProwIgnored before calling `mergeJobConfigs`. That hand-copied list is the root cause of #1059 (file-level settings were lost), and it will drop any field added later. Note that PR #1117 (merged as b3f1f71ed) later changed `mergeJobConfigs` to keep the first non-nil `ProwIgnored` instead of erroring; preserve that behavior.
+
+Do this:
+
+1. In `mergeJobConfig`, replace the hand-built `JobConfig{...}` literal with `c.JobConfig` so the call is `m, err := mergeJobConfigs(c.JobConfig, jc)`. Keep assigning the merged fields back onto `c`, and keep leaving the runtime-only fields (`AllRepos`, `ProwYAMLGetter`, `ProwYAMLGetterWithDefaults`) untouched — they are initialized separately during load.
+2. Add a regression guard test in `pkg/config/config_test.go` that enumerates `JobConfig`'s fields with `reflect` and fails when an exported, JSON-backed field (JSON tag not `-`) is not in an explicit handled set. The handled set should be the fields `mergeJobConfigs` deliberately merges (Presets, PresubmitsStatic, PostsubmitsStatic, Periodics, DecorateAllJobs, ProwIgnored); runtime-only fields are skipped via `json:"-"`. The failure message should tell the next author to add a merge rule and update the guard.
+
+Acceptance criteria:
+
+- `go test ./pkg/config -count=1` passes, including TestReadJobConfigsFileAndDirectory, TestReadJobConfigsMultiplePaths, and TestLoadJobConfigSettings.
+- Behavior is unchanged: duplicate presets are rejected, DecorateAllJobs is OR-merged, the first non-nil ProwIgnored wins, and Load/LoadStrict still initialize AllRepos and the ProwYAML getters.
+- The guard test fails if a new JSON-backed field is added to JobConfig without updating the handled set (verify with a temporary local edit, then revert it and leave the suite green).
+- `gofmt` is clean; no changes outside `pkg/config`.
+
+Scope guard:
+
+- Do not change the merge policy or add configuration fields.
+- Do not touch in-repo ProwYAML handling, site docs, or unrelated tests.
+- Do not reorder or rename JobConfig fields.
+```

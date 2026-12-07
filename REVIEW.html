@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1059</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>config: preserve single-file job configuration settings</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1059">kubernetes-sigs/prow#1059</a> · base <code>main</code> · head_sha <code>9630c8eb126b</code> · reviewed_at <code>2026-12-04T13:57:47Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1059
+title: &quot;config: preserve single-file job configuration settings&quot;
+head_sha: 9630c8eb126bd1b49bca0bf0380d88e2356a626e
+base: main
+reviewed_at: 2026-12-04T13:57:47Z
+verdict: approve
+refresh_log:
+  - at: 2026-12-04T13:57:47Z
+    old_sha: 6052db28fe8167c7617ba2c82a4defa18bb948e3
+    new_sha: 9630c8eb126bd1b49bca0bf0380d88e2356a626e
+    note: &quot;Reviewed the force-pushed replacement commit; both prior findings resolved; no activity after the re-review.&quot;</code></pre></details>
+<h2>Verdict</h2>
+<p>Approve. The reworked patch fixes both prior findings and is covered by full-load tests; the remaining points are a backward-compatibility question about the new <code>prow_ignored</code> conflict error and a stale PR description.</p>
+<p><code>readFile</code> now merges every file, so <code>decorate_all_jobs</code>/<code>prow_ignored</code> survive multi-file loads and duplicate presets are validated again. <code>mergeJobConfigs</code> makes the merge rule explicit: decoration is enabled if any input enables it, identical <code>prow_ignored</code> values are accepted, and disagreement fails the load. That last rule is the only change that can make a previously-loading config fail, so it should be confirmed and release-noted.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Makes <code>jobConfigReader.readFile</code> always merge each parsed file into the accumulated <code>JobConfig</code> instead of assigning the first file directly.
+</li>
+<li>Teaches <code>mergeJobConfigs</code> to OR <code>DecorateAllJobs</code> and to carry <code>ProwIgnored</code> when one side is unset or both are byte-identical, returning an error when they differ.
+</li>
+<li>Extends <code>mergeJobConfig</code> so both fields reach the final <code>Config</code> after the prow-config/job-config merge.
+</li>
+<li>Adds <code>TestLoadJobConfigSettings</code>, which drives <code>Load</code>/<code>LoadStrict</code> end to end and asserts actual <code>Decorate</code>/<code>DecorationConfig</code> results, plus <code>ReadJobConfigs</code> ordering and conflict cases.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>The PR was force-pushed from <code>6052db2</code> to <code>9630c8e</code>, replacing the conditional merge with a rule that always merges and combines the two global fields.
+</li>
+<li>Both prior findings are resolved; see <code>Resolved</code>.
+</li>
+<li>No commits, comments, or reviews were added after the re-review at <code>9630c8e</code>.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">question</span>Conflicting <code>prow_ignored</code> values now fail the whole load</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2116-L2126">pkg/config/config.go:2116-2126</a></code>
+</li>
+<li>concern: Before this change a job config's <code>prow_ignored</code> was dropped, so a deployment with one value in the main Prow config and a different one in a job config file (or different values across job config paths) loaded fine. It will now fail every reload. The behavior is deliberate and tested, and erroring is safer than silently picking one, but it is a new hard failure at an extension point meant for downstream tooling; please confirm it and include it in the release note. If per-source metadata is a real pattern, consider whether the conflict should be limited to values actually consumed, or surfaced as a warning.
+</li>
+<li>excerpt:<pre><code>switch {
+case a.ProwIgnored == nil:
+    c.ProwIgnored = b.ProwIgnored
+case b.ProwIgnored == nil:
+    c.ProwIgnored = a.ProwIgnored
+case bytes.Equal(*a.ProwIgnored, *b.ProwIgnored):
+    c.ProwIgnored = a.ProwIgnored
+default:
+    return JobConfig{}, errors.New(&quot;conflicting prow_ignored values in job configs&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Conflict error says "job configs" when the main config can be one side</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2125">pkg/config/config.go:2125</a></code>
+</li>
+<li>concern: <code>mergeJobConfig</code> passes the main Prow config as one input, so "conflicting prow_ignored values in job configs" is misleading when the conflict is between the main config and a job config file. Naming the two sources would make the failure easier to act on.
+</li>
+<li>excerpt:<pre><code>return JobConfig{}, errors.New(&quot;conflicting prow_ignored values in job configs&quot;)</code></pre>
+</li></ul>
+<h2>Resolved</h2>
+<ul>
+<li>[should-fix] Duplicate-preset validation skipped for single-file configs — resolved by always calling <code>mergeJobConfigs</code> from <code>readFile</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L1841">pkg/config/config.go:1841</a></code>). Tests cover duplicates within one file and across files.
+</li>
+<li>[question] Multi-file configs silently dropped <code>decorate_all_jobs</code>/<code>prow_ignored</code> — resolved by the OR/byte-equal merge in <code>mergeJobConfigs</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2116-L2126">pkg/config/config.go:2116-2126</a></code>) and propagation in <code>mergeJobConfig</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/9630c8eb126bd1b49bca0bf0380d88e2356a626e/pkg/config/config.go#L2057-L2075">pkg/config/config.go:2057-2075</a></code>). Tests cover first/later file and directory ordering.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>mergeJobConfigs</code> has only two callers (<code>readFile</code>, <code>mergeJobConfig</code>); in-repo <code>ProwYAML</code> handling is separate and unaffected.
+</li>
+<li><code>ProwIgnored</code> values parsed from YAML are canonicalized, so byte comparison tolerates key reordering and numeric formatting. Probes confirmed nested key reordering and <code>1</code> vs <code>1.0</code> do not conflict, while <code>1</code> vs <code>&quot;1&quot;</code> does.
+</li>
+<li>Duplicate-preset detection works again for a bare file and for a directory containing one file.
+</li>
+<li><code>TestLoadJobConfigSettings</code> asserts real decoration outcomes (<code>Decorate</code>, <code>DecorationConfig</code>) for every periodic, including an opted-out job, and runs in strict mode too.
+</li>
+<li><code>mergeJobConfig</code> leaves the runtime-only fields (<code>AllRepos</code>, <code>ProwYAMLGetter</code>, <code>ProwYAMLGetterWithDefaults</code>) intact; the new test asserts this.
+</li>
+<li><code>go test ./pkg/config -count=1</code> passes; <code>gofmt</code> and <code>git diff --check</code> are clean; no exported API, flag, or config-schema changes.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>The PR body still says "Preserve the first parsed config and merge only subsequent files", which describes the previous revision. Please update it to the new rule (decoration ORs across inputs; <code>prow_ignored</code> must agree) and mention the new conflict error.
+</li>
+<li><code>decorate_all_jobs</code> is OR-merged, so one <code>true</code> anywhere enables decoration for all jobs and <code>false</code> cannot override it. That is documented in the function comment; worth stating in the PR body now that it applies across multiple job config paths.
+</li></ul>
+</main></body></html>

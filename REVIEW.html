@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1083</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>tide: support named presets for merge criteria</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1083">kubernetes-sigs/prow#1083</a> · base <code>main</code> · head_sha <code>14d88c8e016f</code> · reviewed_at <code>2026-12-04T13:44:46Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-amber">gate: hold</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1083
+title: &quot;tide: support named presets for merge criteria&quot;
+head_sha: 14d88c8e016f73b298d5fae1b1bab91483958aca
+base: main
+reviewed_at: 2026-12-04T13:44:46Z
+verdict: approve
+gate:
+  decision: hold
+  gated_at: 2026-12-04T13:49:13Z
+  gated_head_sha: 14d88c8e016f73b298d5fae1b1bab91483958aca
+  reviewed_head_sha: 14d88c8e016f73b298d5fae1b1bab91483958aca
+refresh_log:
+  - old_sha: 3f31a4132d8d4a72924b89b73f54efc03a2df889
+    new_sha: 651f7b78382040136980d1972818fe24072f6fad
+    summary: &quot;Rebase includes mainline checkconfig fix from #1084. Verified the original CLI reproduction now passes.&quot;
+  - old_sha: 651f7b78382040136980d1972818fe24072f6fad
+    new_sha: 14d88c8e016f73b298d5fae1b1bab91483958aca
+    summary: &quot;Rebase preserves the three original patches and adds the testfreeze fix. Testfreeze package tests pass.&quot;</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Hold.</strong> Both prior findings are addressed at <code>14d88c8e0</code>. Before merging, document the deployment order for presets and the main config requirement for testfreeze. Existing inline YAML continues to work on upgrade. The risks arise when operators move criteria into presets.</p>
+<p><strong>Prior findings.</strong> <code>checkconfig</code> passes supplemental paths to the strict loader (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/cmd/checkconfig/main.go#L373">cmd/checkconfig/main.go:373</a></code>). Testfreeze uses the shared preset resolver for the YAML it fetches (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/plugins/testfreeze/checker/checker.go#L106">pkg/plugins/testfreeze/checker/checker.go:106</a></code>). There are no unresolved requests from GitHub reviewers.</p>
+<p><strong>Gating list (independent compatibility pass)</strong></p>
+<ul>
+<li><strong>Document upgrade and rollback order.</strong> Older Tide uses permissive YAML loading (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/config/config.go#L1680">pkg/config/config.go:1680</a></code> at <code>6dceccd02</code>). It ignores <code>query_presets</code> and <code>presets</code> while still using the inline repository selector. A deployment that moves required or blocking labels into a preset before upgrading every Tide instance can silently widen merge eligibility. The same risk applies when rolling back the binary while preset references remain in config. Add a warning to the preset docs (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/site/content/en/docs/components/core/tide/config.md#L89">site/content/en/docs/components/core/tide/config.md:89</a></code>) to upgrade Tide before moving criteria into presets and restore inline criteria before downgrading.
+</li>
+<li><strong>Document the testfreeze file boundary.</strong> Testfreeze reads only the main Kubernetes Prow YAML and resolves every query in it (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/plugins/testfreeze/checker/checker.go#L94">pkg/plugins/testfreeze/checker/checker.go:94</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/config/tide_query.go#L31">pkg/config/tide_query.go:31</a></code>). A reference to a supplemental-only preset in any main-file query makes the entire parse fail, including when the unrelated Kubernetes code-freeze exclusion is inline. Tide still accepts that configuration when it loads all shards. Document that every preset referenced by the main file must also be defined there when testfreeze reads it, or change the checker to consume the complete configuration.
+</li></ul>
+<p><strong>Other merge risk.</strong> <code>TideGitHubConfig.Queries</code> changes from <code>TideQueries</code> to <code>[]TideQuerySpec</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/config/tide.go#L275">pkg/config/tide.go:275</a></code>). This is an intentional source break for downstream Go callers that construct the field or invoke methods on it. Include a migration note covering <code>TideQuerySpec</code> for authored config and <code>ResolvedQueries()</code> on loaded configs for runtime consumers. Deck <code>/config</code> continues to show resolved queries (<code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/cmd/deck/main.go#L1518">cmd/deck/main.go:1518</a></code>).</p>
+<h2>Verdict</h2>
+<p>Approve.</p>
+<p>Both review findings are resolved. Testfreeze now checks resolved Tide queries, and the focused testfreeze suite passed at <code>14d88c8e0</code>.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds named Tide presets so queries can share merge criteria while keeping repository and organization selectors inline.
+</li>
+<li>Combines list criteria across presets and inline fields, and rejects repeated scalar assignments.
+</li>
+<li>Preserves preset definitions and references when serializing authored config. Loading prepares separate runtime queries before deduplication.
+</li>
+<li>Serves the resolved queries from Deck's <code>/config</code> endpoint.
+</li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>All three PR patches are identical in <code>git range-diff</code>. The new base includes <a href="https://github.com/kubernetes-sigs/prow/pull/1084">#1084</a>, merged November 20 at 13:16 UTC, and dependency updates.
+</li>
+<li>Petr Muller CC'd <code>@jmguzik</code> on November 19 at 13:52 UTC and pushed the rebase on November 20 at 13:53 UTC. The PR remains open. No new inline comments or submitted reviews.
+</li></ul>
+<p>Since previous review (December 4 refresh):</p>
+<ul>
+<li>Petr Muller force-pushed <code>14d88c8e0</code> on November 30 at 16:22 UTC. <code>git range-diff</code> shows the three original patches are identical. The new patch adds the parser in <code>pkg/config/tide_query.go</code>, updates the testfreeze checker, and adjusts its tests and generated fake.
+</li>
+<li>Prucek approved <code>14d88c8e0</code> on December 1 at 12:25 UTC. The bot added <code>lgtm</code> and posted the approval notice. The PR remains open and on hold (<code>do-not-merge/hold</code>). No new inline comments. <a href="https://github.com/kubernetes-sigs/prow/pull/1083#pullrequestreview-6131210118">Approval</a>
+</li></ul>
+<h2>Findings</h2>
+<p>None open.</p>
+<h2>Resolved</h2>
+<h3><span class="tag c-amber">should-fix</span>Testfreeze misses branch exclusions inherited from presets</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/plugins/testfreeze/checker/checker.go#L132-L143">pkg/plugins/testfreeze/checker/checker.go:132-143</a></code> at <code>651f7b783</code>.
+</li>
+<li>concern: Testfreeze fetched the authored Kubernetes Prow YAML directly and decoded only inline <code>repos</code> and <code>excludedBranches</code>. Moving a release branch exclusion into a preset could leave Tide correctly excluding the branch while testfreeze reported <code>InCodeFreeze=false</code>.
+</li>
+<li>excerpt:<pre><code>for _, query := range config.Tide.Queries {
+    for _, repo := range query.Repos {
+        if repo == kubernetesRepo {
+            if slices.Contains(query.ExcludedBranches, branch) {
+                return true
+            }
+        }
+    }
+}</code></pre>
+</li>
+<li>resolution: <code>14d88c8e0</code> routes the main config through <code>config.ParseTideQueries</code>, which uses the same preset resolver as Tide. The regression test confirms that a preset exclusion alone triggers <code>InCodeFreeze</code> for the next release before branch creation.
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Strict checkconfig reload omits supplemental preset definitions</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/cmd/checkconfig/main.go#L372-L375">cmd/checkconfig/main.go:372-375</a></code> at the original reviewed head <code>3f31a4132</code>.
+</li>
+<li>concern: A main query referencing a preset defined in a global supplemental file passed the initial load but failed the <code>unknown-fields-all</code> reload with <code>unknown preset</code>. With <code>--strict</code>, that warning made checkconfig exit with an error.
+</li>
+<li>excerpt:<pre><code>if unknownAllEnabled {
+    if _, err := config.LoadStrict(o.config.ConfigPath, o.config.JobConfigPaths.Strings(), nil, &quot;&quot;); err != nil {
+        errs = append(errs, err)
+    }</code></pre>
+</li>
+<li>resolution: Mainline commit <code>343c8ae3c</code> from <a href="https://github.com/kubernetes-sigs/prow/pull/1084">#1084</a> forwards the supplemental directories and filename suffix to <code>LoadStrict</code>. Confirmed that the commit is an ancestor of the rebased head and that <code>checkconfig --warnings=unknown-fields-all --strict</code> exits successfully with the original cross-file preset fixture.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>No findings against the repository's documented contribution standards.
+</li>
+<li>Reviewed preset composition, preservation of authored config, runtime query deduplication, and the Deck config view.
+</li>
+<li>Focused tests passed in <code>pkg/config</code>, <code>cmd/checkconfig</code>, and <code>cmd/deck</code>.
+</li>
+<li>Verified the checkconfig fix through the CLI at <code>651f7b783</code>.
+</li>
+<li><code>go test ./pkg/plugins/testfreeze/... -count=1</code> passed at <code>14d88c8e0</code>, including the regression test for a release branch excluded by a preset and the case for an unresolved reference.
+</li>
+<li><code>ParseTideQueries</code> reads one YAML document. Testfreeze can resolve presets defined in the main config it fetches. A reference to a preset defined only in a supplemental file returns a parse error.
+</li></ul>
+<h2>Open questions</h2>
+<p>None.</p>
+<h2>Followups</h2>
+<p>Accepted post-merge followups from <code>/review:followup</code>. Ordered most necessary first.</p>
+<h3><span class="tag c-gray">should</span>tech-debt: Extend HasConfigFor/hasGlobalConfig for query_presets</h3>
+<ul>
+<li>category: tech-debt
+</li>
+<li>necessity: should
+</li>
+<li>mode: deliver
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/config/config.go#L3648-L3660">pkg/config/config.go:3648-3660</a></code>
+</li>
+<li>handoff prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1083 (&quot;tide: support named presets for merge criteria&quot;, merged as 4e163cf6782dc1839f736ad04735ae9411963ad2), make `tide.query_presets` an explicit, tested part of the supplemental-config hierarchy check.
+
+Background: `ProwConfig.mergeFrom` was extended to accept `tide.query_presets`, and its doc comment says &quot;If you extend this, please also extend HasConfigFor accordingly.&quot; But `ProwConfig.hasGlobalConfig` (pkg/config/config.go:3648) builds its `emptyReference` with `Queries` but not `QueryPresets`, so a supplemental file that defines presets flips `HasConfigFor` to global only by accident, and no test pins the intended behavior. `loadConfig` merges every shard&#x27;s presets into the single Tide config via `Tide.mergeFrom`, so a preset defined in an org/repo shard has global effect; `HasConfigFor` should therefore report such a file as global.
+
+Task:
+1. In `hasGlobalConfig` (pkg/config/config.go), add an explicit `len(pc.Tide.QueryPresets) &gt; 0` condition with a comment explaining that presets from any shard are merged globally, instead of relying on the `emptyReference` diff to notice them incidentally.
+2. Add a `TestHasConfigFor` case in pkg/config/config_test.go for a config whose only Tide setting is a `query_presets` entry, asserting `global == true` with no targeted orgs/repos.
+3. Add a checkconfig supplemental-config test (see `getSupplementalConfigScope` and the org/repo branches in cmd/checkconfig/main.go) asserting that a repo-scoped shard defining `query_presets` is rejected as &quot;contains global config&quot;.
+
+Acceptance criteria:
+- Preset-only configs are explicitly classified as global in `hasGlobalConfig`/`HasConfigFor`, with the rule stated in a comment.
+- The new tests fail without the change and pass with it.
+- `go test ./pkg/config/... ./cmd/checkconfig/...` passes.
+
+Scope guard: Do not change preset resolution/composition semantics, rename fields, or edit documentation. Do not alter unrelated hierarchy checks. Keep the change minimal.</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">could</span>tests: Probe ParseTideQueries for silent-ignore and edge cases</h3>
+<ul>
+<li>category: tests
+</li>
+<li>necessity: could
+</li>
+<li>mode: probe
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/14d88c8e016f73b298d5fae1b1bab91483958aca/pkg/config/tide_query.go#L31-L46">pkg/config/tide_query.go:31-46</a></code>
+</li>
+<li>handoff prompt:
+<pre><code>In kubernetes-sigs/prow, following PR #1083 (&quot;tide: support named presets for merge criteria&quot;, merged as 4e163cf6782dc1839f736ad04735ae9411963ad2), run a bug-hunting probe on the new `ParseTideQueries` function.
+
+Background: `ParseTideQueries` (pkg/config/tide_query.go:31) decodes a single Prow YAML document into a local anonymous struct and resolves Tide queries/presets; it has no direct unit tests. `TideQueryPreset` embeds only `TideQueryFragment` plus `Name`, so selector fields (`orgs`, `repos`, `excludedRepos`) and a nested `presets:` list inside a preset are unknown fields that permissive `sigs.k8s.io/yaml` unmarshalling silently drops.
+
+Task: write throwaway tests (in scratch space or as uncommitted files beside pkg/config/tide_query_spec_test.go) that exercise:
+- unknown preset name, duplicate preset definition, empty/missing preset name, repeated reference within one query, and scalar (`author`/`milestone`/`reviewApprovedRequired`) conflicts;
+- malformed YAML and multi-document YAML input;
+- a preset carrying `orgs`, `repos`, `excludedRepos`, or a nested `presets:` list — assert whether it errors or silently ignores them, and whether the resulting queries match the YAML&#x27;s plain intent;
+- parity between `ParseTideQueries` and the full `Load` path (same resolved queries) for several representative configs.
+Run them and triage each failure: real implementation bug, or a wrong test expectation.
+
+Real bug definition: `ParseTideQueries` accepts a config and returns resolved queries that differ from what the authored YAML plainly says (e.g. a preset selector silently ignored, a conflicting scalar accepted, a multi-doc input misparsed), or it panics/returns a confusing error where the full loader succeeds.
+
+Acceptance criteria: every listed behavior is exercised; each failure is classified with evidence. If a real bug is found, apply only the minimal fix. If none is found, no files changed. Report each failing case as input, expected, actual.
+
+Scope guard: Delete all probe tests before finishing — the deliverable is a bug fix, never the tests. Do not fix style or unrelated code, and do not change documented composition semantics (list unions, scalar conflict rules) unless they contradict the docs.</code></pre>
+</li></ul>
+</main></body></html>

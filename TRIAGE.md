@@ -2,16 +2,23 @@
 issue: kubernetes-sigs/prow#400
 title: "`tide` merge queue stalls when unresolved comments exist"
 state: open
-labels: kind/bug, lifecycle/stale, area/tide
+labels: kind/bug, triage/accepted, priority/important-soon, area/tide
 main_sha: 7f60ede4f88faf9dbbb96ed6cd5e73390afc53be
-triaged_at: 2026-10-28T01:02:25Z
+triaged_at: 2026-12-10T16:46:42Z
 verdict: accepted
 legitimacy: LEGITIMATE
 effort: 3
-recommended_labels: [kind/bug, area/tide]
+recommended_labels: [kind/bug, triage/accepted, priority/important-soon, area/tide]
 advice:
-  advised_at: 2026-10-28T01:08:49Z
-  based_on_triaged_at: 2026-10-28T01:02:25Z
+  advised_at: 2026-12-10T16:46:42Z
+  based_on_triaged_at: 2026-12-10T16:46:42Z
+refresh_log:
+  - at: 2026-12-10T16:35:58Z
+    since: 2026-10-28T01:02:25Z
+    summary: "petr-muller ran /remove-lifecycle stale; PR #674 unchanged; upstream main advanced 120 commits with no impactful Tide scheduling change."
+  - at: 2026-12-10T16:46:42Z
+    since: 2026-12-10T16:35:58Z
+    summary: "petr-muller connected #674 to #400, applied triage/accepted and priority/important-soon, and said he needs to review #674; PR #674 unchanged."
 ---
 
 ## Initial validation
@@ -34,6 +41,11 @@ The reporter aevyrie describes a concrete Tide failure: require resolved review 
 Keep open while checking current behavior. #269 is an older related report about requested changes; petr-muller linked it on 2025-08-23 and aevyrie agreed the root cause overlaps on 2025-09-02. Treat #400 as the unresolved-conversation regression case rather than assuming its particular branch rule is verified by review-count coverage. #673 reports the same scheduling failure with insufficient approvals; it is closed, but linked PR #674 is still open, so closure does not establish a shipped fix.
 
 **Suggested Action**: Keep open and continue triage; assess existing fixes before soliciting another implementation.
+
+**Since previous triage** (`2026-12-10T16:35:58Z`):
+- petr-muller connected PR #674 to #400 at `2026-12-10T16:43:13Z`, creating the first formal GitHub link between them.
+- petr-muller commented at `2026-12-10T16:45:29Z` that he needs to review #674, "which at least prevents a single PR like this from wedging the pool," and applied `/priority important-soon` and `/triage accepted`.
+- PR #674 is unchanged at `d6d08d0b2b40c9ef3fee39d3886a44be0c993f23`, still open, MERGEABLE but `mergeStateStatus: BLOCKED`, with no review decision.
 
 ## Research findings
 
@@ -104,6 +116,10 @@ Maintainer decision:
 - ref: kubernetes-sigs/prow#674 (open)
 - relevance: Current diff proposes a head-SHA-keyed exclusion counted in sync cycles following UnmergablePRError; the body still describes five minutes.
 
+### [related-pr] #674 now formally linked to #400
+- ref: kubernetes-sigs/prow#674 (open)
+- relevance: petr-muller connected it to #400 on 2026-12-10T16:43:13Z and said it "at least prevents a single PR like this from wedging the pool"; this matches the triage's recommended direction, but review is still pending.
+
 ### [cause] Repeat selection after rejected merges
 - detail: Default permit admits BLOCKED candidates; no previous-rejection state changes accumulation or single-PR selection across cycles.
 - evidence: `pkg/tide/github.go:742-785`; `pkg/tide/tide.go:982-1008,1150-1210,1615-1644`.
@@ -123,42 +139,39 @@ Maintainer decision:
 - Inspected #674's current diff, including sync aging, wrapped errors and batch exclusions; its description is stale about the duration.
 - Read #269's bypass/revert discussion; unconditional BLOCKED rejection is incompatible with some deployments.
 - Full #400 body and paginated comments/timeline; latest comment is k8s-triage-robot's stale notice on 2026-10-21. No new substantive reporter confirmation.
+- Refresh checked comments/timeline since 2026-10-28T01:02:25Z: only petr-muller's `/remove-lifecycle stale` and the resulting unlabeled event; PR #674 unchanged; no new cross-references.
+- Refresh at 2026-12-10T16:46:42Z: petr-muller connected #674, applied `triage/accepted` and `priority/important-soon`, and said he needs to review #674; PR #674 unchanged.
+- Separate #400 timeline reference: commit `c964ac70` (2026-06-04) is a test-only `pkg/tide/github_test.go` commit with no associated PR and is not reachable from `upstream/main`.
 - Similar-issue searches: `tide unresolved`, `tide stalls`; examined #269 and #673 bodies and #269's discussion.
 - #400 cross-reference: gke-labs/kube-agents#1363 (closed downstream migration epic); does not establish upstream resolution.
 
 ## Next steps
-- Review #674 head d6d08d0b2b40c9ef3fee39d3886a44be0c993f23 for #400's unresolved-conversation case; reconcile its three-count sync aging with the stale five-minute description and verify batch recovery.
+- Review #674 (now formally linked, head d6d08d0b2b40c9ef3fee39d3886a44be0c993f23) for #400's unresolved-conversation case; petr-muller stated he needs to review it. Reconcile its three-count sync aging with the stale five-minute description and verify batch recovery.
 - Ask for the affected Tide version, effective policy, merge rejection/history and a two-candidate reproduction; verify behavior after resolving a conversation without pushing.
 - Consider repository-scoped block policy as an interim mitigation only after checking bypass requirements and Tide-context behavior.
-- Keep kind/bug and area/tide; recommend manually removing lifecycle/stale after confirming continued ownership. Link #674 to #400 when publishing is explicitly requested.
+- Keep `kind/bug`, `triage/accepted`, `priority/important-soon`, and `area/tide`; no milestone. The #674 link now exists, so no separate link action remains.
 
 ## Advice
 
-No issue activity since triage: #400 remains open with kind/bug, area/tide and lifecycle/stale; no new comments or cross-references, assignee or milestone. PR #674 remains open at d6d08d0b2b40c9ef3fee39d3886a44be0c993f23, currently MERGEABLE with no review decision. The saved next steps still apply. These are suggested actions; none has been executed.
+Since the 2026-12-10T16:36:52Z advice, petr-muller connected #674 to #400 and applied `triage/accepted` and `priority/important-soon`; the link action is done. PR #674 is unchanged and still needs review. These are suggested actions; none has been executed.
 
-1. **Link #674 and request current deployment evidence in one comment.** The timeline does not link the upstream fix, and the code-supported diagnosis still needs the reporter's version, policy and unresolved-conversation reproduction.
+1. **Review #674 now that it is linked.** petr-muller explicitly said he needs to review it. Check unresolved-conversation rejection, recovery without a push, the sync-count exclusion boundary, batch progress, and successful App bypass. MERGEABLE is not evidence of correctness or approval.
+
+   ```bash
+   gh pr diff 674 --repo kubernetes-sigs/prow
+   ```
+
+2. **Request the missing deployment evidence.** The formal link exists, but the code-supported diagnosis still needs the reporter's version, policy, rejection logs and unresolved-conversation reproduction.
 
    ```bash
    gh issue comment 400 --repo kubernetes-sigs/prow --body-file - <<'EOF'
    > *This was generated by AI during triage.*
 
-   PR #674 targets the repeated merge-rejection loop and is still open. Its current patch temporarily excludes rejected PRs by head SHA using sync-cycle counts, although its description still mentions five minutes. Please review it against this unresolved-conversation case, including recovery after resolving a conversation without pushing.
-
-   @aevyrie, can you share the affected Tide version, effective github_merge_blocks_policy, whether the GitHub App relies on bypass rights, and merge-rejection logs or Tide history showing a blocked PR repeatedly selected while another PR in the same subpool is ready? If possible, confirm what happens after resolving the conversation without a new commit. #579 added opt-in block policy; the default permit policy still allows BLOCKED candidates.
+   #674 is now linked here and is intended to stop a single unmergeable PR from wedging the pool. @aevyrie, can you share the affected Tide version, effective github_merge_blocks_policy, whether the GitHub App relies on bypass rights, and merge-rejection logs or Tide history showing a blocked PR repeatedly selected while another PR in the same subpool is ready? If possible, confirm what happens after resolving the conversation without a new commit. #579 added opt-in block policy; the default permit policy still allows BLOCKED candidates.
    EOF
    ```
 
-2. **Remove lifecycle/stale.** The fresh analysis identifies an actionable scheduling gap with a fix in flight; kind/bug and area/tide are already present. Level 3 effort does not warrant good first issue or help wanted. No milestone or priority target is established.
-
-   ```bash
-   gh issue edit 400 --repo kubernetes-sigs/prow --remove-label lifecycle/stale
-   ```
-
-3. **Review #674 before commissioning another implementation.** Check unresolved-conversation rejection, recovery without a push, the exclusion counter boundary, batch progress, and successful App bypass. MERGEABLE is not evidence of correctness or approval.
-
-   ```bash
-   gh pr diff 674 --repo kubernetes-sigs/prow
-   ```
+3. **No label or milestone action now.** `triage/accepted` and `priority/important-soon` are applied, alongside `kind/bug` and `area/tide`. No milestone is set; review #674 rather than adding `help wanted` or `good first issue`.
 
 ## Open questions
 - What version and effective github_merge_blocks_policy does the affected deployment run, and does it rely on App bypass?

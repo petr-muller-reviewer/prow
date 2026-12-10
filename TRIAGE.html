@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#400</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1><code>tide</code> merge queue stalls when unresolved comments exist</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/400">kubernetes-sigs/prow#400</a> · main_sha <code>7f60ede4f88f</code> · state <code>open</code> · labels <code>kind/bug, lifecycle/stale, area/tide</code> · triaged_at <code>2026-10-28T01:02:25Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: accepted</span></div>
+<details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#400
+title: &quot;`tide` merge queue stalls when unresolved comments exist&quot;
+state: open
+labels: kind/bug, lifecycle/stale, area/tide
+main_sha: 7f60ede4f88faf9dbbb96ed6cd5e73390afc53be
+triaged_at: 2026-10-28T01:02:25Z
+verdict: accepted
+legitimacy: LEGITIMATE
+effort: 3
+recommended_labels: [kind/bug, area/tide]
+advice:
+  advised_at: 2026-10-28T01:08:49Z
+  based_on_triaged_at: 2026-10-28T01:02:25Z</code></pre></details>
+<h2>Initial validation</h2>
+<p><strong>Assessment</strong>: LEGITIMATE</p>
+<h3>Analysis</h3>
+<p>The reporter aevyrie describes a concrete Tide failure: require resolved review conversations in GitHub, admit a PR with unresolved conversations to the merge pool, and observe failed merges preventing other candidates from progressing. Expected behavior is to skip the blocked candidate. This is a scheduler robustness issue in this repository, even though branch protection triggers it.</p>
+<p><strong>Issue Category</strong>: Bug</p>
+<p><strong>Repository Scope Check</strong>:</p>
+<ul>
+<li>Component: Tide; maintained here in <code>pkg/tide/github.go</code>, <code>pkg/tide/tide.go</code>, and <code>pkg/tide/status.go</code>.
+</li></ul>
+<p><strong>Information Completeness</strong>:</p>
+<ul>
+<li>Enough information for code analysis and a regression scenario.
+</li>
+<li>Missing: affected deployment version, effective merge-block policy, and a fresh post-#579 reproduction/log. No live reproduction has been performed.
+</li></ul>
+<h3>Recommendation</h3>
+<p>Keep open while checking current behavior. #269 is an older related report about requested changes; petr-muller linked it on 2025-08-23 and aevyrie agreed the root cause overlaps on 2025-09-02. Treat #400 as the unresolved-conversation regression case rather than assuming its particular branch rule is verified by review-count coverage. #673 reports the same scheduling failure with insufficient approvals; it is closed, but linked PR #674 is still open, so closure does not establish a shipped fix.</p>
+<p><strong>Suggested Action</strong>: Keep open and continue triage; assess existing fixes before soliciting another implementation.</p>
+<h2>Research findings</h2>
+<h3>How it works today</h3>
+<p><code>PullRequest</code> queries <code>mergeStateStatus</code> (<code>pkg/tide/tide.go:2061-2083</code>). Sync filters pools with <code>isAllowedToMerge</code> (<code>pkg/tide/tide.go:647</code>); the checker rejects BLOCKED only for policy <code>block</code> (<code>pkg/tide/github.go:742-785</code>). Policy resolves repository, organization, then global overrides and defaults to <code>permit</code> (<code>pkg/config/tide.go:513-527</code>). Under permit the PR status can say "In merge pool (despite BLOCKED)" (<code>pkg/tide/status.go:369-385</code>).</p>
+<p><code>accumulate</code> classifies candidates from presubmit results without previous merge outcomes (<code>pkg/tide/tide.go:1150-1210</code>). <code>pickHighestPriorityPR</code> chooses the lowest number in the first matching priority tier (<code>pkg/tide/tide.go:982-1008</code>), and <code>takeAction</code> attempts one successful candidate per cycle (<code>pkg/tide/tide.go:1615-1644</code>).</p>
+<h3>Root cause</h3>
+<p>With permit/ignore, a PR can satisfy Tide while GitHub rejects its merge for unresolved conversations. <code>tryMerge</code> returns a wrapped UnmergablePRError and permits proceeding within an existing batch (<code>pkg/tide/tide.go:1497-1555</code>); it does not record state for subsequent cycles. The next accumulation/selection can pick the same candidate indefinitely, starving other single-merge candidates in that org/repo/branch subpool. This does not imply every PR in every pool or an already-running batch is blocked.</p>
+<p>Confidence is high in the control-flow diagnosis, conditional on GitHub returning UnmergablePRError for the reporter's branch rule. No live GitHub reproduction was performed; version, effective policy, and a fresh two-candidate reproduction remain unverified. <code>block</code> offers an existing opt-in mitigation when GitHub reports BLOCKED, but cannot safely become unconditional: petr-muller's 2026-03-16 comment on #269 explains #537 was reverted because GitHub Apps with bypass rights can merge legitimately despite BLOCKED.</p>
+<p>Current visibility is better than the old triage stated: merge errors are user-facing in Tide history (<code>pkg/tide/tide.go:1866-1908</code>), and permit status warns about BLOCKED. Neither warning prevents repeat selection.</p>
+<h3>Tests and docs</h3>
+<p>Coverage is partial. <code>TestIsAllowedToMerge_ReviewDecision</code> covers block/permit/ignore/default behavior (<code>pkg/tide/tide_test.go:1560-1655</code>); <code>TestGitHubMergeBlocksPolicy</code> exercises status policy (<code>pkg/tide/status_test.go:1636-1700</code>). The existing batch-unmergeable case (<code>pkg/tide/tide_test.go:2113-2122</code>) verifies continuation within one batch, not progress across syncs. Config documentation describes the policy in <code>pkg/config/prow-config-documented.yaml</code>.</p>
+<p>PR #674 head <code>d6d08d0b2b40c9ef3fee39d3886a44be0c993f23</code> now uses a counter initialized to three and aged at each Sync, not its body's outdated five-minute TTL. Its diff includes two-candidate progress, wrapped-error detection, aging/new-SHA cleanup, failed-batch recording, and new-batch filtering tests. Tests were inspected, not executed. Counting down before selection appears to skip two subsequent syncs and permit the third; review that boundary against the stated intent.</p>
+<h3>Proposed approach</h3>
+<p><strong>Recommended</strong>: Review and converge #674's bounded exclusion after actual GitHub rejection. Keep the existing merge-block policy semantics and allow other candidates to progress after an UnmergablePRError; scope state by repository, PR and head SHA, expire it, and cover batch paths as well as direct merges. This learns from actual API rejection and preserves successful App bypass behavior.</p>
+<ul>
+<li>Trade-offs: resolving a conversation without a new commit waits for exclusion expiry; state is in memory and resets on restart. Confirm the cycle-count boundary and useful PR-facing diagnostics.
+</li>
+<li>Backwards compatibility: preserves permit/ignore and App bypass eligibility; changes scheduling after rejected merges. Shared controller code also serves Gerrit, so preserve provider isolation.
+</li>
+<li>Testing needed: unresolved-conversation two-candidate reproduction; expiry after blocker clears without a push; new SHA; wrapped errors; batch and direct merge progress; normal App-bypass success. Existing PR tests cover parts of this matrix but do not prove live GitHub semantics.
+</li></ul>
+<p><strong>Alternative</strong>: For deployments that intentionally enforce every GitHub blocking rule, set repository-scoped <code>tide.github_merge_blocks_policy</code> to <code>block</code> and verify status/merging after resolving a conversation. This can avoid the failed attempt, but is unsuitable as a global default for bypass-dependent deployments and leaves unexpected rejection handling unaddressed.</p>
+<h2>Effort assessment</h2>
+<p><strong>Effort Level</strong>: 3 - Large</p>
+<p>The implementation can remain within Tide, but it changes core merge scheduling, shared state across concurrent subpools, and deployment-visible behavior. GitHub App bypass compatibility raises the required expertise even with #674 already in flight.</p>
+<ul>
+<li><strong>Solution certainty</strong>: Some open questions — bounded exclusion is a clear direction; confirm cycle boundary, batch behavior, recovery latency and diagnostics.
+</li>
+<li><strong>Blast radius</strong>: Core paths and deployment-visible scheduling; preserve successful bypass merges and other providers.
+</li>
+<li><strong>Expertise</strong>: Tide single/batch merge flow, wrapped Go errors, controller concurrency, and GitHub rule/bypass semantics.
+</li>
+<li><strong>Scope estimate</strong>: Medium — controller state and candidate selection plus regression tests for rejection, recovery, SHA changes, batches and bypass success.
+</li></ul>
+<p><strong>Recommended labels</strong>: <code>kind/bug</code> (starvation after rejection), <code>area/tide</code> (scheduler). Neither good-first-issue nor help-wanted at this level; #674 already provides an implementation to review. No priority label without deployment-impact evidence.</p>
+<p><strong>Guidance for contributors</strong>: Start with #674 and #269's #537 revert discussion. Agree on retry semantics with Tide maintainers before creating a competing patch; ensure exclusions expire and cannot affect unrelated PRs or providers.</p>
+<h2>Briefing summary</h2>
+<p>Briefed the maintainer on the legitimate Tide starvation report, current configurable BLOCKED-state handling, and the remaining lack of cross-sync merge-failure exclusions. Recommended reviewing #674's bounded, head-SHA-scoped exclusions while preserving GitHub App bypass behavior. Discussed partial existing coverage, the current patch's sync-count boundary and stale five-minute description, and Level 3 effort because this affects core scheduling and concurrent controller state.</p>
+<p>Briefed maintainer on: 2026-10-28T01:02:25Z</p>
+<p>Key questions asked:</p>
+<ul>
+<li>No substantive questions; the maintainer advanced through all seven slides.
+</li></ul>
+<p>Maintainer decision:</p>
+<ul>
+<li>No implementation, closure, label, or publication decision expressed. Recommendation is to review #674 against the unresolved-conversation case and obtain current deployment evidence.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-blue">related-issue</span>Requested changes and insufficient approvals</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#269 (open), kubernetes-sigs/prow#673 (closed)
+</li>
+<li>relevance: Same retry/scheduling mechanism under different GitHub rules; #673's linked PR #674 remains open.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>Configurable GitHub blocking enforcement</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#579 (merged 2026-05-31)
+</li>
+<li>relevance: Adds mergeStateStatus and configurable ignore/permit/block policy; default permit preserves bypass compatibility.
+</li></ul>
+<h3><span class="tag c-blue">related-pr</span>Retry cooldown in flight</h3>
+<ul>
+<li>ref: kubernetes-sigs/prow#674 (open)
+</li>
+<li>relevance: Current diff proposes a head-SHA-keyed exclusion counted in sync cycles following UnmergablePRError; the body still describes five minutes.
+</li></ul>
+<h3><span class="tag c-amber">cause</span>Repeat selection after rejected merges</h3>
+<ul>
+<li>detail: Default permit admits BLOCKED candidates; no previous-rejection state changes accumulation or single-PR selection across cycles.
+</li>
+<li>evidence: <code>pkg/tide/github.go:742-785</code>; <code>pkg/tide/tide.go:982-1008,1150-1210,1615-1644</code>.
+</li></ul>
+<h3><span class="tag c-blue">related-code</span>Existing policy and history visibility</h3>
+<ul>
+<li>where: <code>pkg/config/tide.go:513-527</code>; <code>pkg/tide/status.go:369-385</code>; <code>pkg/tide/tide.go:1866-1908</code>
+</li>
+<li>excerpt:<pre><code>return GitHubMergeBlocksPermit
+errorString = mf.historyMessage()</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">reproducibility</span>Code-supported, live reproduction outstanding</h3>
+<ul>
+<li>detail: Require resolved conversations, use permit/ignore, make the blocked PR win priority among two passing candidates, and observe repeat rejection and starvation. Not executed against a live deployment.
+</li>
+<li>evidence: Reporter body and deterministic candidate selection; deployment version/policy missing.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Read current checker, accumulation, priority selection, merge/error handling and status/history paths; the old missing-GraphQL-field finding is obsolete.
+</li>
+<li>Inspected #674's current diff, including sync aging, wrapped errors and batch exclusions; its description is stale about the duration.
+</li>
+<li>Read #269's bypass/revert discussion; unconditional BLOCKED rejection is incompatible with some deployments.
+</li>
+<li>Full #400 body and paginated comments/timeline; latest comment is k8s-triage-robot's stale notice on 2026-10-21. No new substantive reporter confirmation.
+</li>
+<li>Similar-issue searches: <code>tide unresolved</code>, <code>tide stalls</code>; examined #269 and #673 bodies and #269's discussion.
+</li>
+<li>#400 cross-reference: gke-labs/kube-agents#1363 (closed downstream migration epic); does not establish upstream resolution.
+</li></ul>
+<h2>Next steps</h2>
+<ul>
+<li>Review #674 head d6d08d0b2b40c9ef3fee39d3886a44be0c993f23 for #400's unresolved-conversation case; reconcile its three-count sync aging with the stale five-minute description and verify batch recovery.
+</li>
+<li>Ask for the affected Tide version, effective policy, merge rejection/history and a two-candidate reproduction; verify behavior after resolving a conversation without pushing.
+</li>
+<li>Consider repository-scoped block policy as an interim mitigation only after checking bypass requirements and Tide-context behavior.
+</li>
+<li>Keep kind/bug and area/tide; recommend manually removing lifecycle/stale after confirming continued ownership. Link #674 to #400 when publishing is explicitly requested.
+</li></ul>
+<h2>Advice</h2>
+<p>No issue activity since triage: #400 remains open with kind/bug, area/tide and lifecycle/stale; no new comments or cross-references, assignee or milestone. PR #674 remains open at d6d08d0b2b40c9ef3fee39d3886a44be0c993f23, currently MERGEABLE with no review decision. The saved next steps still apply. These are suggested actions; none has been executed.</p>
+<ol>
+<li><strong>Link #674 and request current deployment evidence in one comment.</strong> The timeline does not link the upstream fix, and the code-supported diagnosis still needs the reporter's version, policy and unresolved-conversation reproduction.
+<pre><code>gh issue comment 400 --repo kubernetes-sigs/prow --body-file - &lt;&lt;&#x27;EOF&#x27;
+&gt; *This was generated by AI during triage.*
+
+PR #674 targets the repeated merge-rejection loop and is still open. Its current patch temporarily excludes rejected PRs by head SHA using sync-cycle counts, although its description still mentions five minutes. Please review it against this unresolved-conversation case, including recovery after resolving a conversation without pushing.
+
+@aevyrie, can you share the affected Tide version, effective github_merge_blocks_policy, whether the GitHub App relies on bypass rights, and merge-rejection logs or Tide history showing a blocked PR repeatedly selected while another PR in the same subpool is ready? If possible, confirm what happens after resolving the conversation without a new commit. #579 added opt-in block policy; the default permit policy still allows BLOCKED candidates.
+EOF</code></pre>
+</li>
+<li><strong>Remove lifecycle/stale.</strong> The fresh analysis identifies an actionable scheduling gap with a fix in flight; kind/bug and area/tide are already present. Level 3 effort does not warrant good first issue or help wanted. No milestone or priority target is established.
+<pre><code>gh issue edit 400 --repo kubernetes-sigs/prow --remove-label lifecycle/stale</code></pre>
+</li>
+<li><strong>Review #674 before commissioning another implementation.</strong> Check unresolved-conversation rejection, recovery without a push, the exclusion counter boundary, batch progress, and successful App bypass. MERGEABLE is not evidence of correctness or approval.
+<pre><code>gh pr diff 674 --repo kubernetes-sigs/prow</code></pre>
+</li></ol>
+<h2>Open questions</h2>
+<ul>
+<li>What version and effective github_merge_blocks_policy does the affected deployment run, and does it rely on App bypass?
+</li>
+<li>Does unresolved-conversation rejection map to UnmergablePRError in that deployment, and do other candidates progress under block policy?
+</li>
+<li>What retry delay is acceptable after resolving a conversation without a push? Is #674 intended to skip two or three following syncs?
+</li>
+<li>Should exclusions appear in the PR status as well as logs/history?
+</li></ul>
+</main></body></html>

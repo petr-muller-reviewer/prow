@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1131</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump gocloud.dev from 0.47.0 to 0.50.0</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1131">kubernetes-sigs/prow#1131</a> · base <code>main</code> · head_sha <code>014d810a6d0b</code> · reviewed_at <code>2026-12-14T18:57:48Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve: dep-only bump of <code>gocloud.dev</code> 0.47.0 → 0.50.0 with no advisories at either version, bug-fix-only changes on the blob paths Prow exercises, and green build plus <code>pkg/io</code> tests.</p>
+<p><code>gocloud.dev/blob</code> is a direct dependency, but usage is confined to the <code>pkg/io</code> blob wrapper (5 files), which 46 other files consume across deck, plank, crier, tide, spyglass and the rest of Prow's artifact path. The two breaking changes in the range (azureblob emulator strictness in v0.48, secrets <code>BeforeEncrypt</code>/<code>BeforeDecrypt</code> hooks in v0.50) land in packages Prow does not import, and every blob change reachable from our call sites is a correctness or locking fix. The only caveat is freshness: v0.50.0 is 10 days old, short of a full two-week soak but well outside the dangerous first-days window, and it is not driven by a security fix. The notable indirect move, AWS <code>transfermanager</code> 0.4.3 → 0.4.16, sits on gocloud's S3 upload path, but both versions are months old and our call sites are unchanged.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps the direct dependency <code>gocloud.dev</code> from 0.47.0 to 0.50.0, crossing intermediate releases v0.48.0 and v0.49.0.
+</li>
+<li>Also bumps the direct <code>google.golang.org/genproto</code> pseudo-version from <code>20261012…</code> to <code>20261019…</code>; Prow only uses it for <code>protobuf/field_mask</code> in the webhook secret manager.
+</li>
+<li>Regenerates <code>go.sum</code> and updates 23 indirect modules, including otel exporters 1.46 → 1.47, grpc-gateway 2.30 → 2.31, go-openapi <code>swag</code> 0.28 → 0.29.2, spiffe 2.8.1 → 2.9.0 and AWS <code>transfermanager</code> 0.4.3 → 0.4.16.
+</li>
+<li>Adds no new or removed module paths; there are no project source, test, or vendor changes.
+</li></ul>
+<h2>Findings</h2>
+<p>None. No blocking, should-fix, nit, or question findings.</p>
+<h2>Checked</h2>
+<ul>
+<li>Freshness: v0.50.0 is a tagged, immutable release published 2026-12-04T21:46Z, about 10 days old at review; v0.48.0 (Nov 11) and v0.49.0 (Nov 12) are the intermediate tags.
+</li>
+<li>OSV: no advisories for <code>gocloud.dev</code> at 0.47.0 or 0.50.0, and none for either <code>google.golang.org/genproto</code> pseudo-version.
+</li>
+<li><code>govulncheck</code>: module-level scan gives an identical, pre-existing finding set at base and head — <code>GO-2023-1901</code> (tektoncd/pipeline), <code>GO-2026-7051</code> and <code>GO-2026-7052</code> (golang.org/x/net). None involve the bumped modules, so the bump neither fixes nor introduces advisories. A full-repo symbol scan could not complete in this container (OOM/timeout); a scoped <code>./pkg/io/...</code> run timed out at 300s, with partial output showing those advisories only at package/module level.
+</li>
+<li>Import surface: <code>gocloud.dev/blob</code> in <code>pkg/io/opener.go</code>, <code>iterator.go</code>, <code>option.go</code>, <code>providers/aws.go</code> and <code>providers/providers.go</code> (plus <code>gcerrors</code>); 46 files outside <code>pkg/io</code> import that wrapper.
+</li>
+<li>Exercised API: <code>NewReader</code>, <code>NewRangeReader</code>, <code>NewWriter</code>, <code>Attributes</code>, <code>SignedURL</code> and <code>List</code>; S3 via <code>s3blob.OpenBucketV2</code> with a custom client and <code>RequestChecksumCalculation</code>, GCS partly via the direct Cloud Storage client.
+</li>
+<li>Changelog: breaking changes are azureblob emulator strictness (v0.48) and secrets per-call hooks (v0.50), both in packages we do not import. On our paths: ListIterator lock fix, blob mutex corrections, S3 zero-length-read body close, and the <code>internal/escape</code> fix. Not exercised: parallel download/<code>DownloadAt</code>, <code>SetDefaultReaderOptions</code>/<code>SetDefaultWriterOptions</code>, <code>WriteAll</code> buffer sizing, gcsblob <code>BeforeRead</code>, pubsub/docstore/runtimevar/secrets.
+</li>
+<li>Indirect <code>transfermanager</code> 0.4.3 → 0.4.16 (2026-09-04 → 2026-10-09) is used by gocloud's S3 upload path (<code>NewTypedWriter</code>) and its new <code>DownloadAt</code>; both versions are well-soaked and our upload call sites are unchanged.
+</li>
+<li>Build/tests: <code>go build ./pkg/io/...</code> and <code>go test ./pkg/io/...</code> both pass at the PR head.
+</li></ul>
+<h2>Open questions</h2>
+<p>None.</p>
+<h2>Dependency followups</h2>
+<p>No improvement opportunities identified. Modules examined: <code>gocloud.dev</code> 0.47.0 → 0.50.0 (blob, s3blob, gcerrors), <code>google.golang.org/genproto</code> <code>20261012…</code> → <code>20261019…</code>, and the indirect bumps <code>aws-sdk-go-v2/.../transfermanager</code> 0.4.3 → 0.4.16, otel exporters/proto 1.46 → 1.47, grpc-gateway 2.30 → 2.31, go-openapi <code>swag</code>/jsonpointer/jsonreference 0.28/1.0.0 → 0.29.2/1.0.1, spiffe 2.8.1 → 2.9.0, cloud monitoring 1.30 → 1.31 and <code>x/exp</code>.</p>
+<p>No release in the range marks any symbol Prow calls as deprecated, and the new APIs have no call site to convert: <code>SetDefaultReaderOptions</code>/<code>SetDefaultWriterOptions</code>, parallel <code>DownloadAt</code> and its <code>AllowParallelDownload</code>/<code>BufferSize</code>/<code>MaxConcurrency</code> knobs, and the URL-opener <code>ConfigureHTTPTransport</code> hook are all unused. <code>pkg/io</code> already builds <code>blob.WriterOptions</code> per write and streams reads via <code>NewReader</code>/<code>NewRangeReader</code>, so there is no whole-object download or default-options code to replace. The rest of the changelog touches packages Prow does not import (pubsub, docstore, secrets, runtimevar, azureblob, fileblob), and the <code>genproto</code>/<code>transfermanager</code> bumps are generated-code and transitive changes with no API surface we call.</p>
+</main></body></html>

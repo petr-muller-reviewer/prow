@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1119</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>fakegitserver: create repositories with a chosen object format</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1119">kubernetes-sigs/prow#1119</a> · base <code>main</code> · head_sha <code>55f6ad5dd9d4</code> · reviewed_at <code>2026-12-07T15:44:15Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1119
+title: &quot;fakegitserver: create repositories with a chosen object format&quot;
+head_sha: 55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c
+base: main
+reviewed_at: 2026-12-07T15:44:15Z
+verdict: approve
+gate:
+  decision: merge
+  gated_at: 2026-12-14T18:46:07Z
+  gated_head_sha: 55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c
+  reviewed_head_sha: 55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Decision: merge</strong> - no gating findings and no backward-incompatibility risk; the diff is confined to the integration-test harness.</p>
+<p>The PR head is unchanged from the reviewed head (<code>55f6ad5</code>), and there are no reviews, inline comments, or non-bot issue comments to cross-reference. The local review's five <code>nit</code> findings and one <code>question</code> remain open because the head has not moved, but none of them touch correctness, deployment, or a public contract: they concern test assertion strength, a stale comment, a hardcoded git binary, an untested (but verified) empty-repo path, and whether to validate <code>object_format</code>. No reviewer has requested changes.</p>
+<p><strong>Gating items:</strong> none.</p>
+<p><strong>Merge risk:</strong> none notable. <code>RepoSetup</code> and every changed function live in <code>test/integration/internal/fakegitserver</code>, importable only under <code>test/integration/...</code>; the new <code>json:&quot;object_format,omitempty&quot;</code> field is additive and optional, defaulting to <code>sha1</code> on <code>master</code>. The behavioral changes (empty-repo 200, <code>git log --all</code> ordering, host-config isolation) affect only the fake server used by integration tests; the sole response-body consumer, <code>Client.SetupRepo</code>, checks status only. The harness now requires git 2.28+ (2.29+ with SHA-256 enabled for the new case), which the pinned <code>.ko.yaml</code> image satisfies.</p>
+<p><strong>Caveats for follow-up:</strong> document the git-version floor and consider threading the configured <code>-git-binary</code> into setup. Neither blocks merge.</p>
+<h2>Verdict</h2>
+<p>Approve - correct, well-scoped, and the SHA-256 path works end to end; only nits remain.</p>
+<p>The change removes fakegitserver's dependence on go-git's build-time hash choice and makes repo creation deterministic by passing explicit <code>--object-format</code>, <code>--initial-branch=master</code>, and <code>--template=</code>. I reproduced the reported behavior locally: clone, fetch by tip and non-tip commit ID, and push through <code>GitCGIHandler</code> all succeed for a SHA-256 repo, and a setup that leaves no commit returns 200. CI is green at 55f6ad5, including <code>pull-prow-unit-test</code>, <code>pull-prow-integration</code>, <code>pull-prow-verify-lint</code>, and the race lanes.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Replaces go-git (<code>git.PlainInit</code>, <code>git.PlainOpen</code>, <code>repo.Log</code>) in the fakegitserver with the git CLI, avoiding go-git's build-time fixed hash and its <code>unknown extension: objectformat</code> failure on SHA-256 repos.
+</li>
+<li>Adds optional <code>RepoSetup.ObjectFormat</code>; the server always passes <code>--object-format</code> (default <code>sha1</code>), plus <code>--initial-branch=master</code> and <code>--template=</code>, so repos are deterministic regardless of host config.
+</li>
+<li>Rewrites <code>getLog</code> as <code>git log --all</code>, which also changes "setup script made no commit" from a 500 to a 200 with an empty body.
+</li>
+<li>Adds a handler-level test for the default, SHA-256, and unknown formats, and for <code>GIT_DIR</code> not leaking into the new repo; documents <code>object_format</code> in the integration-test docs.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-gray">nit</span>Test's environment isolation does not reach the handler's git</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver_test.go#L30-L37">test/integration/internal/fakegitserver/fakegitserver_test.go:30-37</a></code>
+</li>
+<li>concern: <code>t.Setenv(&quot;GIT_DEFAULT_HASH&quot;, &quot;sha256&quot;)</code> and the <code>GIT_CONFIG_*</code> values only affect the test process; <code>runGit</code> starts git with an empty environment (<code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/fakegitserver.go#L230">fakegitserver.go:230</a></code>), so they never reach the server's git. The "default object format" case would still pass if <code>--object-format=sha1</code> were dropped, because it proves git's compiled-in default rather than the explicit flag.
+</li>
+<li>excerpt:<pre><code>// fakegitserver.go:230
+cmd.Env = []string{}
+
+// fakegitserver_test.go:33-37
+// Local defaults must not change the repos that the server creates.
+t.Setenv(&quot;GIT_DEFAULT_HASH&quot;, &quot;sha256&quot;)
+t.Setenv(&quot;GIT_CONFIG_COUNT&quot;, &quot;1&quot;)
+t.Setenv(&quot;GIT_CONFIG_KEY_0&quot;, &quot;init.defaultBranch&quot;)
+t.Setenv(&quot;GIT_CONFIG_VALUE_0&quot;, &quot;main&quot;)</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>wantBody</code> defaults to "" so the Contains assertion is vacuous on success</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver_test.go#L46">test/integration/internal/fakegitserver/fakegitserver_test.go:46</a>,78</code>
+</li>
+<li>concern: <code>strings.Contains(s, &quot;&quot;)</code> is always true, so the two success cases skip the body check entirely. The later HEAD check covers the important part, but the assertion reads as if it validates the body. Guard it with <code>if testCase.wantBody != &quot;&quot;</code>.
+</li>
+<li>excerpt:<pre><code>if !strings.Contains(rec.Body.String(), testCase.wantBody) {</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Mutex rationale is stale; config is now repo-local</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver.go#L145-L149">test/integration/internal/fakegitserver/fakegitserver.go:145-149</a></code>
+</li>
+<li>concern: <code>git config</code> without <code>--global</code> only writes <code>.git/config</code>, so concurrent setups no longer contend for <code>/root/.gitconfig</code>; that was a consequence of the go-git API. The lock and the comment can likely be dropped. Setup scripts were already serialized by the same lock, so this is cleanup, not a behavior change.
+</li>
+<li>excerpt:<pre><code>// setupRepo might need to access global git config, concurrent
+// modifications of which could result in error like &quot;exit status 255
+// error: could not lock config file /root/.gitconfig&quot;. Use a mux to
+// avoid this</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>runGit</code> ignores the server's configured git binary</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver.go#L226-L236">test/integration/internal/fakegitserver/fakegitserver.go:226-236</a></code>
+</li>
+<li>concern: The CGI handler uses the <code>-git-binary</code> flag (<code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/cmd/fakegitserver/main.go#L55">test/integration/cmd/fakegitserver/main.go:55</a>,81</code>), but setup always invokes <code>git</code> from <code>PATH</code>. If those ever differ, repo creation and serving use different git builds. Threading the configured binary through would keep them consistent; a comment would also do.
+</li>
+<li>excerpt:<pre><code>func runGit(dir string, args ...string) (string, error) {
+    cmd := exec.Command(&quot;git&quot;, args...)</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>The empty-repo behavior change is untested and undocumented</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver_test.go#L42-L71">test/integration/internal/fakegitserver/fakegitserver_test.go:42-71</a></code>
+</li>
+<li>concern: The PR body calls out that a setup leaving no commit now returns 200 with an empty log, but the test table only covers repos with a commit, and <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/site/content/en/docs/test/integration/fakegitserver.md#L57-L58">site/content/en/docs/test/integration/fakegitserver.md:57-58</a></code> does not mention it. A subtest posting a no-op script would lock the behavior in.
+</li>
+<li>excerpt:<pre><code>// fakegitserver.go:222-224
+func getLog(repoPath string) (string, error) {
+    return runGit(repoPath, &quot;log&quot;, &quot;--all&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Should <code>object_format</code> be validated or passed through?</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/55f6ad5dd9d4be5b35f31d8b055623b4f202eb9c/test/integration/internal/fakegitserver/fakegitserver.go#L52-L54">test/integration/internal/fakegitserver/fakegitserver.go:52-54</a></code>
+</li>
+<li>concern: The comment says the field is "sha1" or "sha256", but any value is forwarded to <code>git init</code>; an unknown one returns 500 with raw git stderr (as the test asserts for <code>sha3</code>). That is acceptable for a test helper, but is the doc comment meant to be the contract, and would a 4xx with a validation error be more useful to test authors?
+</li>
+<li>excerpt:<pre><code>// Object format (hash algorithm) of the repo, &quot;sha1&quot; (the default) or
+// &quot;sha256&quot;.
+ObjectFormat string `json:&quot;object_format,omitempty&quot;`</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>go test ./test/integration/internal/fakegitserver/</code> passes; <code>gofmt -l</code> and <code>go vet</code> are clean.
+</li>
+<li>End-to-end SHA-256 through <code>GitCGIHandler</code>: clone, fetch by tip and non-tip commit ID, and push all succeed (client repo created with <code>--object-format=sha256</code>; a SHA-1 client cannot consume SHA-256, as expected).
+</li>
+<li>Empty <code>git log --all</code> exits 0 (verified on git 2.56; git's "no commits yet" fatal is gated on having no revision input, which <code>--all</code> supplies).
+</li>
+<li><code>--template=</code>, <code>--initial-branch=master</code>, and explicit <code>--object-format</code> produce the expected bare repo, branch, and config values asserted by the new test.
+</li>
+<li>No caller changes needed: <code>ObjectFormat</code> is optional, <code>setupRepo</code> and <code>getLog</code> are unexported, and <code>Client.SetupRepo</code> is unchanged. go-git remains in <code>go.mod</code> for other packages, so no dependency cleanup is expected.
+</li>
+<li>PR state at review time: open, no human review yet; the approval notifier asks for an assignee once <code>lgtm</code> exists.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>The new test runs in the hermetic unit lane (it lives under <code>test/integration</code>, which <code>make unit</code> covers via <code>./...</code>) and requires git with SHA-256 support (<code>--object-format=sha256</code>, <code>rev-parse --show-object-format</code>). Is that minimum git version acceptable for <code>make unit</code> on developer machines, or should the SHA-256 case skip when unsupported?
+</li>
+<li>Do you want the no-commit setup to keep returning 200, or would surfacing "repo has no commits" as an error be more useful when debugging a broken setup script?
+</li></ul>
+</main></body></html>

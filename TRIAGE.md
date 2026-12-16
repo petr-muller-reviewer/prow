@@ -2,9 +2,9 @@
 issue: kubernetes-sigs/prow#438
 title: "Add regex support for branch matching in Tide status controller"
 state: open
-labels: kind/feature, area/tide
-main_sha: 61402617b3311e0ea6c0274b68ae71e9a524ab8b
-triaged_at: 2026-10-20T14:35:20Z
+labels: kind/feature, triage/accepted, priority/backlog, area/tide
+main_sha: b8e11f0643240639bdc942403f5d62697f68188d
+triaged_at: 2026-12-15T23:55:44Z
 verdict: accepted
 refresh_log:
   - at: 2026-10-19T13:40:47Z
@@ -13,6 +13,15 @@ refresh_log:
   - at: 2026-10-20T14:35:20Z
     since: 2026-10-19T13:40:47Z
     summary: "kaovilai removed the lifecycle/stale label; issue remains open with no new cross-references or main-branch changes."
+  - at: 2026-12-15T23:19:00Z
+    since: 2026-10-20T14:35:20Z
+    summary: "No issue activity. Upstream main advanced 158 commits; #1083 split authored TideQuerySpec/TideQueryFragment from runtime TideQuery, so code anchors were re-anchored. No regex branch fields or implementation PRs."
+  - at: 2026-12-15T23:55:44Z
+    since: 2026-12-15T23:19:00Z
+    summary: "petr-muller accepted the issue, applied triage/accepted and priority/backlog, and endorsed client-side post-query regex filtering over a branch-agnostic search, flagging status-controller, dedup, query-cost, and documentation interactions."
+advice:
+  advised_at: 2026-12-15T23:20:18Z
+  based_on_triaged_at: 2026-12-15T23:19:00Z
 ---
 
 ## What the issue reports
@@ -27,24 +36,33 @@ Since previous triage:
 Since previous triage (2026-10-19T13:40:47Z):
 - On 2026-10-20 at 02:25:54Z, kaovilai commented `/remove-lifecycle stale`; the issue remains open and the stale label is gone.
 
+Since previous triage (2026-10-20T14:35:20Z):
+- No comments, state or label changes, or cross-references.
+- Upstream main advanced from `6140261` to `b8e11f0` (158 commits). kubernetes-sigs/prow#1083 (merged 2026-12-07) split authored `TideQuerySpec`/`TideQueryFragment` from runtime `TideQuery`, but adds no regex branch fields; `constructQuery()` still emits exact `base:` qualifiers.
+
+Since previous triage (2026-12-15T23:19:00Z):
+- At 23:55:30Z, petr-muller commented `/triage accepted` and `/priority backlog`, endorsing the feature after recent Tide improvements (better search querying, dedicated query-spec data structure) while calling a good implementation "somewhat tricky".
+- The maintainer's proposed approach is client-side post-query filtering: issue a broad query with no branch terms (positive or negative), then filter results with the regexes. Regexes may only narrow that result set, never broaden it.
+- kubernetes-prow[bot] applied `triage/accepted` and `priority/backlog` at 23:55:32-33Z; the issue remains open.
+
 ## Findings
 
 ### [cause] GitHub Search API base: qualifier is exact-match only
 - detail: Tide drives PR discovery via the GitHub Search API, translating `includedBranches`/`excludedBranches` entries into `base:"X"` / `-base:"X"` qualifiers. The GitHub Search API does not support regex for the `base:` qualifier, so patterns cannot be passed through directly.
-- evidence: `pkg/config/tide.go:620-625`
+- evidence: `pkg/config/tide.go:786-789`
 
 ### [cause] Branchprotector analogy is architecturally misleading
 - detail: Branchprotector enumerates all branches via the GitHub Branches API and filters locally with compiled `*regexp.Regexp`. Tide has no equivalent enumeration step; it relies on GitHub to do the filtering server-side. The two components are not analogous.
 - evidence: `cmd/branchprotector/protect.go:312-346`
 
 ### [related-code] TideQuery branch fields
-- where: `pkg/config/tide.go:546-562`
+- where: `pkg/config/tide.go:703-704, 718-719`
 - excerpt: |
     ExcludedBranches []string `json:"excludedBranches,omitempty"`
     IncludedBranches []string `json:"includedBranches,omitempty"`
 
 ### [related-code] constructQuery branch qualifier generation
-- where: `pkg/config/tide.go:620-625`
+- where: `pkg/config/tide.go:786-789`
 - excerpt: |
     for _, b := range tq.ExcludedBranches {
         queryString = append(queryString, fmt.Sprintf("-base:\"%s\"", b))
@@ -82,17 +100,23 @@ Since previous triage (2026-10-19T13:40:47Z):
 ## Checked
 - GitHub Search API `base:` qualifier is exact-match only — confirmed by reading `constructQuery()` and the GitHub Search API docs reference in the source comments (`pkg/config/tide.go:545`)
 - `requirementDiff()` branch matching drives status display only, not merge decisions — a fix there alone would be insufficient
-- No existing PRs are working on this feature
+- No open PRs or issues in kubernetes-sigs/prow reference regex branch matching (searched 2026-12-15)
 - branchprotector regex works via Branches API enumeration + local filtering — not applicable to Tide's search-based architecture
-- Upstream main advanced to `61402617b3311e0ea6c0274b68ae71e9a524ab8b`; its Tide query code still has no regex branch fields, and the intervening changes in `pkg/config/tide.go` and `pkg/tide/status.go` do not implement them
+- Upstream main advanced to `b8e11f0643240639bdc942403f5d62697f68188d` (158 commits since triage); #1083 refactored Tide query types (`TideQuerySpec`, `TideQueryFragment`, `TideQuery`) and added named presets, but still has no regex branch fields. An implementation would have to extend `TideQueryFragment`/`TideQuery`, the preset union in `pkg/config/tide_query.go:153-154`, query validation, and `constructQuery()`
+- petr-muller's 2026-12-15T23:55:30Z comment confirms the Search API constraint and selects client-side post-query filtering; main is unchanged since the re-anchor, so no implementation exists yet
 
 ## Next steps
-- Apply `help-wanted` label
-- Post a comment summarizing the GitHub Search API constraint and the three implementation approaches (enumerate-and-expand, local post-filter, new config fields) so contributors understand the design decision needed before coding
+- Do not post the earlier three-approach comment; petr-muller's 2026-12-15T23:55:30Z comment already chose the approach (client-side post-query regex filtering over a branch-agnostic search)
+- Consider applying `help wanted` now that direction is set; keep `good first issue` off until the interaction risks are resolved
+- When an implementation PR appears, check it against the maintainer's constraints: no positive or negative branch terms in the broad query, regexes only narrow results, existing `includedBranches`/`excludedBranches` remain exact-match, and status controller, query deduplication, broad-query cost, and documentation are addressed
+- Require deployment testing for query cost and behavior, per petr-muller's 2025-05-05 comment on #439
 - Monitor issue #482 for GitHub Search API improvements that could simplify the implementation
-- Require a design discussion comment or GH Discussion before accepting implementation PRs
+
+## Advice
+
+The advice recorded at `2026-12-15T23:20:18Z` is superseded: petr-muller's 2026-12-15T23:55:30Z comment answered the approach question (client-side post-query filtering over a branch-agnostic search) and added `triage/accepted` / `priority/backlog`. Do not post the three-approach comment as drafted. Re-run `/triage:advise` for current maintainer actions.
 
 ## Open questions
-- Which implementation approach do Tide maintainers prefer: enumerate-and-expand (correct semantics, extra Branches API calls per sync), local post-filter (no extra calls, larger PR result sets), or separate new config fields?
-- Is the additional GitHub Branches API call overhead acceptable given Tide's existing rate limit budget on large deployments?
-- Should new regex fields be named `includedBranchPatterns`/`excludedBranchPatterns` or something else?
+- How should regex patterns be surfaced in config: new `includedBranchPatterns`/`excludedBranchPatterns` fields, or another shape, given existing exact-match fields must keep their semantics?
+- Can a branch-agnostic query (all open PRs for a repo) stay affordable on large repositories, and how should query deduplication account for post-query filters?
+- How should the status controller report PRs that the post-query filter excludes, given `requirementDiff()` currently only scores exact branch lists?

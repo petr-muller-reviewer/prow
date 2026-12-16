@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1133</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>Add an ai-policy command</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1133">kubernetes-sigs/prow#1133</a> · base <code>main</code> · head_sha <code>88fe345c66c2</code> · reviewed_at <code>2026-12-16T00:54:43Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<h2>Verdict</h2>
+<p>Request changes: the plugin is small, clean, and well-tested, but the summary it posts omits one explicit prohibition from the policy it claims to summarize.</p>
+<p>The implementation is straightforward and correct: registration, regex, reply formatting, and tests all look good, and the linked page and anchor resolve. The only substantive problem is content accuracy: the posted bullets leave out that large AI-generated PRs and AI-generated commit messages are not allowed, which is one of the stricter rules in the source guidance and the one most likely to be violated by the people this command targets.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds a new <code>ai-policy</code> generic-comment plugin that replies to <code>/ai-policy</code> on PRs and issues.
+</li>
+<li>Posts a short summary of the Kubernetes AI guidance plus a link to the full policy.
+</li>
+<li>Optionally tags a single GitHub login supplied after the command (<code>/ai-policy @user</code>).
+</li>
+<li>Registers the plugin in both <code>plugin-imports</code> lists so <code>hook</code> and <code>checkconfig</code> know it.
+</li>
+<li>Adds table-driven tests for matching, mention extraction, reply content, and non-retriggering.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Posted summary omits the "large AI-generated PRs / commit messages" prohibition</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88fe345c66c2486738c6f7d999cef72c91181728/pkg/plugins/aipolicy/aipolicy.go#L46-L52">pkg/plugins/aipolicy/aipolicy.go:46-52</a></code>
+</li>
+<li>concern: The source guidance explicitly says "Large AI generated PRs and AI generated commit messages are not allowed." The posted summary is presented as the policy "in short" but drops that rule, so a reader who only sees the bot comment could reasonably conclude that bulk AI-generated submissions are acceptable. Add a bullet for it; while here, consider strengthening the closing line, since the source states the consequence for the engagement/explanation cases more firmly ("will be closed") than the summary's "may result in".
+</li>
+<li>excerpt:<pre><code>const policySummary = `- **You are ultimately responsible.** AI tools may help you write a PR or issue, but you must understand all of it and be able to explain it.
+- **Disclose AI use in the description.** For example, including “This PR was written in part with the assistance of generative AI,” is sufficient.
+- **No AI co-authors.** Listing AI tooling as a co-author, co-signing commits using an AI tool, or using the assisted-by, co-developed or similar commit trailer is not allowed.
+- **Verify before you submit.** Do not leave the first review of AI generated changes to the reviewers. Verify the changes (code review, testing, etc.) before submitting.
+- **Engage with reviewers yourself.** When responding to review or issue comments, you must do so without relying solely on AI tools. Reviewers want to engage directly with you, not with generated responses.
+
+Violation of the AI policy may result in your PR or issue being closed. Repeated violations may result in losing access to the Kubernetes organization.`</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Code-block examples will trigger the command</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/88fe345c66c2486738c6f7d999cef72c91181728/pkg/plugins/aipolicy/aipolicy.go#L42">pkg/plugins/aipolicy/aipolicy.go:42</a></code>
+</li>
+<li>concern: The line-anchored regex also matches <code>/ai-policy</code> inside a fenced code block. This is a common Prow-command limitation, but it is worth noting because the PR says the plugin will be enabled on <code>k/website</code>, where contributors document commands in code blocks; those snippets would make the bot post. Accepting the limitation is fine, but it should be a conscious choice.
+</li>
+<li>excerpt:<pre><code>var aiPolicyRe = regexp.MustCompile(`(?mi)^/ai-policy(?:[ \t]+@([a-z0-9](?:[a-z0-9-]{0,38})))?[ \t]*$`)</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>https://www.kubernetes.dev/docs/guide/contributing/#ai-guidance</code> returns 200 and the page has an <code>ai-guidance</code> anchor.
+</li>
+<li>The remaining bullets match the current source guidance (responsibility, disclosure, no AI co-authors/trailers, self-review before submitting, direct engagement with reviewers).
+</li>
+<li><code>go test ./pkg/plugins/aipolicy/</code> passes; <code>go build ./cmd/hook/... ./cmd/checkconfig</code> passes.
+</li>
+<li><code>gofmt</code> and <code>go vet</code> report nothing for the new package.
+</li>
+<li><code>plugin-imports</code> was updated in both copies, so <code>hook</code> loads the plugin and <code>checkconfig</code>'s <code>ValidatePluginsUnknown</code> (which reads the registered help map) will recognize the name.
+</li>
+<li>Only <code>created</code> comments trigger; edits do not repost.
+</li>
+<li>The reply cannot retrigger the plugin, and the username regex cannot produce team mentions (<code>@org/team</code>).
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li><code>/ai-policy @someone</code> lets any commenter make the bot notify an arbitrary user. <code>/cc</code> already allows arbitrary mentions, so this may be acceptable, but should there be any restriction (for example, only the PR/issue author, or only collaborators)?
+</li>
+<li>The plugin hardcodes Kubernetes-specific guidance while living in generic Prow and being configurable per repo. Is it intended to be enabled outside the Kubernetes org, or should the help text steer maintainers accordingly?
+</li></ul>
+</main></body></html>

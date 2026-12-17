@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1125</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>pipeline: mark aborted jobs as done</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1125">kubernetes-sigs/prow#1125</a> · base <code>main</code> · head_sha <code>dd5628284537</code> · reviewed_at <code>2026-12-10T19:12:41Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>LGTM. Aborted Tekton ProwJobs now get a <code>CompletionTime</code>, the exact gate sinker uses to reclaim the job and its pods; the change matches Plank's <code>syncAbortedJob</code> and is idempotent. Remaining feedback is test hardening and small observability/doc polish, all non-blocking.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>In the <code>cancelledState</code> branch of <code>reconcile</code>, after issuing PipelineRun cancellation, sets <code>newpj.Status.CompletionTime</code> when still zero and patches the ProwJob.
+</li>
+<li>Leaves state and description untouched; only the completion timestamp is added.
+</li>
+<li>Updates the existing <code>TestReconcile</code> aborted-job case to expect the completion time.
+</li>
+<li>Aligns the Tekton controller with Plank's <code>syncAbortedJob</code> / <code>SetComplete()</code> behavior.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Cancel-then-complete path is untested</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller_test.go#L405-L421">cmd/pipeline/controller_test.go:405-421</a></code>
+</li>
+<li>concern: The updated case has no <code>observedPipelineRun</code>, so <code>p</code> is nil and <code>cancelPipelineRun</code> is skipped; only the completion time is asserted. The reported scenario — aborting a running job that has a PipelineRun — is not exercised, so the "cancel, then mark done" ordering is unverified.
+</li>
+<li>excerpt:<pre><code>Status: prowjobv1.ProwJobStatus{
+    State:   prowjobv1.AbortedState,
+    BuildID: pipelineID,
+},
+...
+expectedJob: func(pj prowjobv1.ProwJob, _ pipelinev1.PipelineRun) prowjobv1.ProwJob {
+    pj.Status.CompletionTime = &amp;now
+    return pj
+},</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>No idempotency or cancel-failure coverage</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller.go#L526-L531">cmd/pipeline/controller.go:526-531</a></code>
+</li>
+<li>concern: Nothing pins that an aborted job which already has <code>CompletionTime</code> is left unchanged (the <code>IsZero()</code> short-circuit), or that a <code>cancelPipelineRun</code> failure returns before stamping completion. Both are the intended safeguards.
+</li>
+<li>excerpt:<pre><code>if newpj.Status.CompletionTime.IsZero() {
+    now := c.now()
+    newpj.Status.CompletionTime = &amp;now
+    if _, err = c.patchProwJob(pj, newpj); err != nil {
+        return fmt.Errorf(&quot;failed to mark aborted prowjob done: %w&quot;, err)
+    }
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Error omits the job key and the transition is not logged</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller.go#L530">cmd/pipeline/controller.go:530</a></code>
+</li>
+<li>concern: <code>failed to mark aborted prowjob done</code> omits <code>key</code>, unlike sibling errors (<code>get pipelinerun %s</code>, <code>nil PipelineRunSpec in ProwJob/%s</code>), and the success path logs nothing, so the transition is invisible when diagnosing sinker-cleanup issues.
+</li>
+<li>excerpt:<pre><code>return fmt.Errorf(&quot;failed to mark aborted prowjob done: %w&quot;, err)</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Completion-time mutation lives in three places</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller.go#L425">cmd/pipeline/controller.go:425</a>,526-531,577-580</code>
+</li>
+<li>concern: <code>abortDuplicatedProwJobs</code>, this new block, and <code>updateProwJobState</code> each set <code>CompletionTime</code> from <code>c.now()</code>. They agree today, but a shared helper would keep future terminal-state changes deliberately coupled.
+</li>
+<li>excerpt:<pre><code>if newpj.Status.CompletionTime.IsZero() &amp;&amp; !runningState(state) {
+    now := c.now()
+    newpj.Status.CompletionTime = &amp;now
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Comment omits the ordering rationale; stale <code>cancelledState</code> doc</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller.go#L524-L525">cmd/pipeline/controller.go:524-525</a>,611</code>
+</li>
+<li>concern: The comment explains the sinker dependency but not why completion is stamped only after cancellation (so sinker cannot delete the ProwJob and cascade-delete the PipelineRun before cancellation takes effect). The adjacent <code>cancelledState</code> doc says "aborted or errored" but the function only matches <code>AbortedState</code>.
+</li>
+<li>excerpt:<pre><code>// Mark the job as done so sinker can clean it up. Without this,
+// an aborted job never gets a completion time and is never removed.</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Matches Plank: <code>syncAbortedJob</code> marks aborted ProwJobs complete (<code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/pkg/plank/reconciler.go#L789">pkg/plank/reconciler.go:789</a></code>).
+</li>
+<li>Sinker only deletes ProwJobs/pods when <code>ProwJob.Complete()</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/sinker/main.go#L357-L467">cmd/sinker/main.go:357-467</a></code>); before this change aborted Tekton jobs stayed incomplete forever, so the ProwJob and its pods leaked.
+</li>
+<li>Duplicate aborts already set <code>CompletionTime</code> in <code>abortDuplicatedProwJobs</code>, so the new guard short-circuits them and avoids a redundant patch.
+</li>
+<li><code>metav1.Time.IsZero()</code> has a pointer receiver and is nil-safe, so the guard does not panic on an unset <code>CompletionTime</code>.
+</li>
+<li>Uses <code>c.now()</code> instead of <code>ProwJob.SetComplete()</code> (which hardcodes <code>metav1.Now()</code>), keeping tests deterministic.
+</li>
+<li>Reporting is unaffected in practice: abort already changes state to <code>AbortedState</code>, and crier's <code>PrevReportStates</code> prevents re-reporting; completion time only feeds the latency metric.
+</li>
+<li>No config, flag, API, CRD, or RBAC changes; rollback is safe and controller/sinker can roll out independently.
+</li>
+<li><code>go test ./cmd/pipeline/...</code>, <code>go build ./cmd/pipeline/...</code>, <code>go vet ./cmd/pipeline/...</code> pass, and <code>gofmt -l</code> is clean.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li><code>CompletionTime</code> is only set after <code>cancelPipelineRun</code> succeeds, so a persistently failing cancel keeps the job incomplete and retried. That looks deliberate (retry the cancel first), but worth confirming it is the intended ordering for cleanup.
+</li></ul>
+<h2>Followups</h2>
+<h3>tests: Harden aborted-job reconcile tests</h3>
+<ul>
+<li>mode: probe
+</li>
+<li>necessity: should
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller_test.go#L405">cmd/pipeline/controller_test.go:405</a></code>
+<pre><code>In kubernetes-sigs/prow, following PR #1125 (&quot;pipeline: mark aborted jobs as done&quot;), write throwaway probe tests for the Tekton pipeline controller&#x27;s handling of aborted ProwJobs, then triage what they reveal. Work against the current main tree; do not modify production code unless a probe proves a real bug.
+
+Target behaviours (in the table-driven tests in cmd/pipeline/controller_test.go, or a scratch test in the same package):
+1. Aborted ProwJob + an existing PipelineRun whose Spec.Status is not CancelledRunFinally: reconcile must set the PipelineRun&#x27;s Spec.Status to CancelledRunFinally AND set the ProwJob&#x27;s Status.CompletionTime, in the same reconcile.
+2. Aborted ProwJob that already has Status.CompletionTime: reconcile must not patch it again (idempotent; no repeated write / no overwrite).
+3. Cancellation failure (the fake cancel path returns an error): reconcile must return the error and must NOT stamp CompletionTime on the ProwJob.
+4. Aborted ProwJob with no PipelineRun present: reconcile must stamp CompletionTime.
+
+For each case, run the probe and classify every failure as either a real implementation bug (the code violates the intended semantics above) or a wrong test expectation/mistake, with evidence (the assertion and the observed object).
+
+Acceptance criteria: every behaviour above is exercised; each failure is classified with evidence; if a real bug is found, apply the minimal fix and nothing else; if none, leave the tree with no changes.
+
+Scope guard: this is a probe — delete the probe tests before finishing (the deliverable is any bug found, never the tests). Do not fix test-only problems, style, or unrelated code. Report the failing case for each bug found so it can be turned into a regression test.</code></pre>
+</li></ul>
+<h3>tech-debt: Extract a shared "mark complete" helper</h3>
+<ul>
+<li>mode: deliver
+</li>
+<li>necessity: could
+</li>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/dd562828453711efa2e96154d7c71007aed800c1/cmd/pipeline/controller.go#L425">cmd/pipeline/controller.go:425</a>,526-531,577-580</code>
+<pre><code>In kubernetes-sigs/prow, following PR #1125 (&quot;pipeline: mark aborted jobs as done&quot;), extract the duplicated &quot;mark complete&quot; logic in cmd/pipeline/controller.go into one helper.
+
+Current duplication: Status.CompletionTime is set from c.now() in three places — abortDuplicatedProwJobs (~line 425), the cancelledState branch of reconcile (~lines 526-531), and updateProwJobState (~lines 577-580).
+
+Task:
+- Add a small helper that sets Status.CompletionTime from the reconciler&#x27;s injectable clock (c.now()) only when it is currently zero, e.g. func markComplete(c reconciler, pj *prowjobv1.ProwJob).
+- Call it from all three sites so the &quot;when to stamp completion&quot; rule lives in one place.
+- Preserve existing behavior exactly: same timestamps via c.now(), same IsZero() guard, same error wrapping and early returns.
+
+Acceptance criteria:
+- All three sites use the helper; no remaining direct Status.CompletionTime assignments for this rule in the package.
+- go test ./cmd/pipeline/..., go build ./cmd/pipeline/..., go vet ./cmd/pipeline/... pass and gofmt -l cmd/pipeline/ is clean.
+- The fake clock in TestReconcile still produces the expected timestamps.
+
+Scope guard:
+- Do not switch to ProwJob.SetComplete()/metav1.Now() (it bypasses the injectable clock).
+- Do not change timestamp semantics, error messages, or control flow beyond the extraction.
+- Do not refactor unrelated status handling or other packages.</code></pre>
+</li></ul>
+</main></body></html>

@@ -31,8 +31,49 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>peribolos: support org-level repo defaults</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1037">kubernetes-sigs/prow#1037</a> · base <code>main</code> · head_sha <code>2930af9fa960</code> · reviewed_at <code>2026-11-16T23:53:49Z</code></div>
-<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1037">kubernetes-sigs/prow#1037</a> · base <code>main</code> · head_sha <code>57a068056a9d</code> · reviewed_at <code>2026-12-15T22:59:58Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-red">gate: do-not-merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1037
+title: &quot;peribolos: support org-level repo defaults&quot;
+head_sha: 57a068056a9d848d80c24668e1d4338c40cbbba8
+base: main
+reviewed_at: 2026-12-15T22:59:58Z
+verdict: request-changes
+refresh_log:
+  - at: 2026-12-15T22:59:58Z
+    old_sha: 2930af9fa960fe74d13efd67837b3191f9abedc7
+    new_sha: 57a068056a9d848d80c24668e1d4338c40cbbba8
+    summary: &quot;Rebase onto b8e11f064 (upstream change-report feature); the PR&#x27;s own diff is unchanged at 8 files, +1248/-101. No finding addressed; the blocking message-only squash issue remains.&quot;
+gate:
+  decision: do-not-merge
+  gated_at: 2026-12-15T23:14:59Z
+  gated_head_sha: 57a068056a9d848d80c24668e1d4338c40cbbba8
+  reviewed_head_sha: 57a068056a9d848d80c24668e1d4338c40cbbba8</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Verdict: do-not-merge</strong> at <code>57a068056a9d848d80c24668e1d4338c40cbbba8</code>.</p>
+<p>The one blocking finding from the review is unchanged: when only the squash message changes, <code>newRepoUpdateRequest</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1469-L1470">cmd/peribolos/main.go:1469-1470</a></code>) and <code>newRepoCreateRequest</code> (<code>:1378-1379</code>) still send <code>squash_merge_commit_message</code> with no <code>squash_merge_commit_title</code>, while GitHub's OpenAPI description for <code>PATCH /repos/{owner}/{repo}</code>, <code>POST /orgs/{org}/repos</code> and <code>POST /user/repos</code> marks the title "Required when using <code>squash_merge_commit_message</code>". The author's own 2026-11-03 comment says they confirmed the docs require a title when setting the message, and the title backfill that satisfied this was removed on 2026-11-05 in favour of pair validation only. The PR's content has not changed since the review (the 2026-12-15 update was a rebase); nothing addresses this.</p>
+<h3>Findings disposition</h3>
+<ul>
+<li><strong>Not addressed — message-only squash payload</strong>, from <code>REVIEW.md</code> (blocking) and independently flagged during the maintainer review by the Code Quality and Deployment Risk reviewers. Current code still omits the title (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/main.go#L1469-L1470">main.go:1469-1470</a></code>, <code>:1378-1379</code>); <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/repos_test.go#L569-L592">repos_test.go:569-592</a></code> still asserts the title-less payload. Blocks merge: either send the effective title with the message (current title on update, <code>COMMIT_OR_PR_TITLE</code> on create) or reject message-without-title locally, and update the tests.
+</li>
+<li><strong>Not addressed — <code>WithDefaults</code> field-list drift</strong>, from <code>REVIEW.md</code> (should-fix). The hand-written list at <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/config/org/org.go#L146-L178">pkg/config/org/org.go:146-178</a></code> is still the only inheritance path. Hardening rather than a merge gate on its own; a reflect-based parity test would close it.
+</li>
+<li><strong>Addressed — reviewer feedback</strong>, from @cblecker: Go 1.26.4 retained, nested <code>RepoSettings</code> literals, unrelated Jira/rifle/lint/module changes dropped, archived and squash-pair behaviour accepted on 2026-11-05. No open reviewer ask remains; there has been no review activity since.
+</li></ul>
+<h3>Independent merge risk</h3>
+<ul>
+<li><strong>Go source API:</strong> <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/config/org/org.go#L63-L64">pkg/config/org/org.go:63-64</a></code> embeds <code>RepoSettings</code>, so Go 1.26 importers using keyed <code>org.Repo</code> literals must nest the fields. Source-only; the PR description documents the migration. Release-note this.
+</li>
+<li><strong>Existing configuration behaviour:</strong> squash title/message validation now runs for every config (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/main.go#L1426">main.go:1426</a></code>), not just those using <code>repo_defaults</code>; an invalid effective pair fails that repository and aborts the org's remaining collaborators/teams/roles. Intentional and documented, but operators should audit single-sided squash settings before upgrading.
+</li>
+<li><strong>Opt-in rollout:</strong> <code>repo_defaults</code> can update every listed repository; null is not an opt-out. Deploy the binary before migrating settings and dry-run with <code>--fix-repos</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/peribolos.md#L124">peribolos.md:124</a></code>).
+</li>
+<li>The rebase pulls in upstream's change-report feature, but the PR's own diff against its base is unchanged; no new API surface, dependencies or config-format change comes from this PR. No repository-specific compatibility skill applied.
+</li></ul>
+<h3>Gating list</h3>
+<ul>
+<li><code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1469-L1470">cmd/peribolos/main.go:1469-1470</a></code> / <code>:1378-1379</code> — message-only squash requests omit the title GitHub requires (<code>REVIEW.md</code> blocking finding; converged with the maintainer-review Code Quality and Deployment Risk findings).
+</li></ul>
 <h2>Verdict</h2>
 <p>Request changes: the message-only squash path sends a payload GitHub's API description says is invalid. Everything else in the PR is sound.</p>
 <p>The feature is well scoped and tested: defaults are opt-in, the flat YAML/JSON format is preserved, archived and unlisted repos are handled, and the docs cover the surprising cases. The <code>RepoRequest.Defined()</code> fix is the reason message-only squash changes now reach the API — but <code>newRepoUpdateRequest</code> and <code>newRepoCreateRequest</code> then omit <code>squash_merge_commit_title</code> while sending <code>squash_merge_commit_message</code>, and GitHub's published OpenAPI description marks the title "Required when using <code>squash_merge_commit_message</code>". That needs to be fixed (send the effective title, or reject locally) before the exact case the PR targets can be trusted.</p>
@@ -48,21 +89,29 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li>
 <li>Documents scope, per-repo overrides, archived-repo behavior, dump limitations and binary-before-config rollout; the final commit keeps Go 1.26.4 and drops the unrelated Jira, rifle, lint and module changes.
 </li></ul>
+<p>Since previous review (<code>2930af9fa</code> → <code>57a068056</code>):</p>
+<ul>
+<li>The branch was rebased onto <code>b8e11f06</code> (current <code>upstream/main</code>), pulling in the unrelated peribolos change-report feature; <code>configureRepos</code> now takes a <code>report *changeReport</code> argument and this PR's tests pass <code>nil</code>.
+</li>
+<li>The PR's own diff against its new base is unchanged at 8 files, +1248/−101, and <code>git range-diff</code> shows the same 17 commits with only rebase adaptations. The blocking squash-title finding still applies at <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1469-L1470">cmd/peribolos/main.go:1469-1470</a></code> and <code>:1378-1379</code>.
+</li>
+<li>The rebase exposed a documentation conflict: upstream's <code>changedRepoFields</code> comment now contradicts the <code>Defined()</code> behaviour this PR adds (new nit below).
+</li></ul>
 <h2>Findings</h2>
 <h3><span class="tag c-red">blocking</span>Message-only squash requests omit the title GitHub requires</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1379-L1380">cmd/peribolos/main.go:1379-1380</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1288-L1289">cmd/peribolos/main.go:1288-1289</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1469-L1470">cmd/peribolos/main.go:1469-1470</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1378-L1379">cmd/peribolos/main.go:1378-1379</a></code>
 </li>
-<li>concern: When only the squash message differs, the request contains <code>squash_merge_commit_message</code> and no <code>squash_merge_commit_title</code>. GitHub's OpenAPI description for <code>PATCH /repos/{owner}/{repo}</code>, <code>POST /orgs/{org}/repos</code> and <code>POST /user/repos</code> says of <code>squash_merge_commit_title</code>: "Required when using <code>squash_merge_commit_message</code>." The new <code>Defined()</code> behaviour is what activates these requests, so the message-only case this PR is meant to fix is the one at risk of a 422. Send the effective current title alongside the message on update (falling back to <code>COMMIT_OR_PR_TITLE</code> when the observed title is empty) and <code>COMMIT_OR_PR_TITLE</code> on create, or reject a message without a title locally with a clear error. The tests at <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/repos_test.go#L569-L592">cmd/peribolos/repos_test.go:569-592</a></code> assert the current title-less payloads and would need updating.
+<li>concern: When only the squash message differs, the request contains <code>squash_merge_commit_message</code> and no <code>squash_merge_commit_title</code>. GitHub's OpenAPI description for <code>PATCH /repos/{owner}/{repo}</code>, <code>POST /orgs/{org}/repos</code> and <code>POST /user/repos</code> says of <code>squash_merge_commit_title</code>: "Required when using <code>squash_merge_commit_message</code>." The new <code>Defined()</code> behaviour is what activates these requests, so the message-only case this PR is meant to fix is the one at risk of a 422. Send the effective current title alongside the message on update (falling back to <code>COMMIT_OR_PR_TITLE</code> when the observed title is empty) and <code>COMMIT_OR_PR_TITLE</code> on create, or reject a message without a title locally with a clear error. The tests at <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/repos_test.go#L569-L592">cmd/peribolos/repos_test.go:569-592</a></code> assert the current title-less payloads and would need updating.
 </li>
 <li>excerpt:<pre><code>			SquashMergeCommitTitle:   setIfChanged(current.SquashMergeCommitTitle, repo.SquashMergeCommitTitle),
 			SquashMergeCommitMessage: setIfChanged(current.SquashMergeCommitMessage, repo.SquashMergeCommitMessage),</code></pre>
 </li></ul>
 <h3><span class="tag c-amber">should-fix</span>WithDefaults can silently miss a new RepoSettings field</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/pkg/config/org/org.go#L146-L178">pkg/config/org/org.go:146-178</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/config/org/org.go#L146-L178">pkg/config/org/org.go:146-178</a></code>
 </li>
-<li>concern: <code>RepoDefaults</code> is an alias of <code>RepoSettings</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/org.go#L130">org.go:130</a></code>), so a field added to <code>RepoSettings</code> is automatically accepted by the strict decoder but is not inherited unless someone also edits this hand-written list. That is exactly the silent-misconfiguration class the strict decode is meant to prevent, and neither the compiler nor the current fixtures catch it. A reflect-based parity test, or a merge implementation that cannot drift, would close the gap.
+<li>concern: <code>RepoDefaults</code> is an alias of <code>RepoSettings</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/org.go#L130">org.go:130</a></code>), so a field added to <code>RepoSettings</code> is automatically accepted by the strict decoder but is not inherited unless someone also edits this hand-written list. That is exactly the silent-misconfiguration class the strict decode is meant to prevent, and neither the compiler nor the current fixtures catch it. A reflect-based parity test, or a merge implementation that cannot drift, would close the gap.
 </li>
 <li>excerpt:<pre><code>func (r Repo) WithDefaults(defaults *RepoDefaults) Repo {
 	if defaults == nil {
@@ -74,7 +123,7 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li></ul>
 <h3><span class="tag c-gray">nit</span>Importer migration note lives only in the PR description</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/pkg/config/org/org.go#L63-L64">pkg/config/org/org.go:63-64</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/config/org/org.go#L63-L64">pkg/config/org/org.go:63-64</a></code>
 </li>
 <li>concern: Embedding <code>RepoSettings</code> is a source break for external Go consumers using keyed literals with promoted fields. The PR description gives the nested form, but the package doc and site docs do not, so a downstream compile error will not explain itself. Add a sentence on <code>Repo</code> showing the nested literal form.
 </li>
@@ -83,7 +132,7 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li></ul>
 <h3><span class="tag c-gray">nit</span>Archived-repo fallback is implicit</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1494-L1503">cmd/peribolos/main.go:1494-1503</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1634-L1643">cmd/peribolos/main.go:1634-1643</a></code>
 </li>
 <li>concern: Reaching back into <code>orgConfig.Repos</code> to "un-apply" defaults works but is easy to misread or break in a refactor that resolves defaults earlier. A named helper or a comment carrying the rationale would localize the rule.
 </li>
@@ -96,7 +145,7 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li></ul>
 <h3><span class="tag c-gray">nit</span>Effective squash settings are duplicated between create and update</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1292-L1296">cmd/peribolos/main.go:1292-1296</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1391-L1394">cmd/peribolos/main.go:1391-1394</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1381-L1384">cmd/peribolos/main.go:1381-1384</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1481-L1484">cmd/peribolos/main.go:1481-1484</a></code>
 </li>
 <li>concern: The effective <code>allow_squash_merge</code> computation and the "drop title/message when disabled" rule exist twice, and the GitHub enum strings exist a third time in validation (<code>1347-1352</code>) and a fourth in the create-path defaults (<code>1473-1474</code>). A shared helper plus typed constants would keep the branches consistent and make a future API value one edit. Configured squash settings dropped because squash is disabled are also not logged.
 </li>
@@ -107,7 +156,7 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li></ul>
 <h3><span class="tag c-gray">nit</span>repo_defaults decode errors lack the org name</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/pkg/config/org/org.go#L133-L141">pkg/config/org/org.go:133-141</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/config/org/org.go#L133-L141">pkg/config/org/org.go:133-141</a></code>
 </li>
 <li>concern: The error names the block and field but not the org, so a multi-org config still requires grepping to find the offending block. <code>UnmarshalJSON</code> also decodes a single JSON value and ignores trailing data.
 </li>
@@ -119,9 +168,20 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 		return fmt.Errorf(&quot;repo_defaults: %w&quot;, err)
 	}</code></pre>
 </li></ul>
+<h3><span class="tag c-gray">nit</span>Upstream change-report comment contradicts the new Defined() behaviour</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1490-L1502">cmd/peribolos/main.go:1490-1502</a></code>
+</li>
+<li>concern: The rebase brought in upstream's <code>changedRepoFields</code> comment, which states that <code>Defined()</code> "does not look at SquashMergeCommitTitle or SquashMergeCommitMessage" and that a squash-only delta is neither applied nor reported. This PR adds both fields to <code>Defined()</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/pkg/github/types.go#L494-L495">pkg/github/types.go:494-495</a></code>), so after merge the comment is wrong and will mislead the next reader. Update or drop it in this PR.
+</li>
+<li>excerpt:<pre><code>// subset of fields and does not look at SquashMergeCommitTitle or
+// SquashMergeCommitMessage, so a delta whose only changes are those two fields is
+// neither applied nor reported. That is a pre-existing gate limitation, not
+// specific to the report.</code></pre>
+</li></ul>
 <h3><span class="tag c-blue">question</span>Can observed squash values be empty?</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/2930af9fa960fe74d13efd67837b3191f9abedc7/cmd/peribolos/main.go#L1340-L1348">cmd/peribolos/main.go:1340-1348</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/57a068056a9d848d80c24668e1d4338c40cbbba8/cmd/peribolos/main.go#L1430-L1438">cmd/peribolos/main.go:1430-1438</a></code>
 </li>
 <li>concern: Validation treats the values from the repo lookup as always populated. If a GHES version omits them, or returns them empty when squash merging is disabled, a valid single-sided configuration is rejected locally. Should empty observed values be treated as unknown (skip the unspecified half or substitute GitHub's defaults)?
 </li>
@@ -155,6 +215,8 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 <li>Deployment: no new dependencies, API calls, permissions or per-request work beyond the existing O(#repos) loop; the feature is inert without <code>repo_defaults</code>; rollback leaves applied repo settings in place.
 </li>
 <li>Verified the OpenAPI wording for <code>squash_merge_commit_title</code> on <code>POST /orgs/{org}/repos</code>, <code>PATCH /repos/{owner}/{repo}</code> and <code>POST /user/repos</code>.
+</li>
+<li>Re-checked the content at <code>57a068056</code> after the rebase: the PR's diff against its new base <code>b8e11f06</code> is identical to the reviewed diff, and <code>git range-diff 091a7d73..2930af9fa b8e11f06..57a068056</code> shows only rebase adaptations (<code>configureRepos</code> report parameter, upstream test changes).
 </li>
 <li>Tests were not independently re-run here; the reviewers ran <code>go test ./pkg/config/org ./pkg/github ./cmd/peribolos</code> at <code>2930af9fa</code> and reported it passing. No live GitHub write was performed.
 </li></ul>

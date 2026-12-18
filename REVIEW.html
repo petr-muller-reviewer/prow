@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1139</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>approve: do not let filter-scoped approvers approve subdirectories</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1139">kubernetes-sigs/prow#1139</a> · base <code>main</code> · head_sha <code>95813493aaaa</code> · reviewed_at <code>2026-12-18T19:20:00Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve — the new pruning predicate is sound and closes the reported self-approval hole; the remaining items are test hardening and small cleanups.</p>
+<p><code>removeSubdirs</code> now drops a subdirectory only if, for every changed file in it, some changed file of the closest retained ancestor has an approver set that is a subset of the subdirectory file's approver set. Since <code>UnapprovedFiles</code> marks an OWNERS file unapproved if any file mapped to it is unapproved, the witness parent file must have been approved by someone in its approver set, and that someone is also an approver of the subdirectory file, so the subdirectory file is approved too. With a <code>SimpleConfig</code> OWNERS (no filters) a subdirectory file's union of ancestor layers is a superset of any parent file's, so pruning is unchanged. With a <code>FullConfig</code> root (<code>filters:</code>), a filter can add an approver for a root file that does not match subdirectory paths, which is exactly the bypass being fixed. The check fails closed on missing or misaligned information.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Records the changed PR files per owning OWNERS directory in <code>GetOwnersSet</code> and passes that map to <code>removeSubdirs</code>.
+</li>
+<li>Replaces the unconditional "delete any subdirectory that has an ancestor in the set" with a coverage check (<code>Approvers(parentFile) ⊆ Approvers(subdirFile)</code>) that keeps the subdirectory when a filter-scoped approver could not approve it.
+</li>
+<li>Keeps a subdirectory when no files were recorded for it or its ancestor (defensive; production always populates both together).
+</li>
+<li>Memoizes <code>GetOwnersSet</code> in a shared <code>*ownersSetCache</code> (<code>sync.Once</code>), returning a clone per call, because evaluation now performs extra <code>Approvers</code> lookups.
+</li>
+<li>Adds tests for the filter bypass, unanchored filters, closest-retained-parent selection, missing <code>dirFiles</code>, and cache mutation isolation.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Filter semantics are pinned only through the <code>FakeRepo</code> shortcut</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L342-L345">pkg/plugins/approve/approvers/owners_test.go:342-345</a></code>
+</li>
+<li>concern: The new cases encode filter effect as a per-file approver key in <code>FakeRepo</code>, which assumes exactly the property under test: that <code>repoowners</code> can give a parent file a filter approver that a subdirectory file does not get. The real behavior comes from <code>entriesForFile</code> matching regexes against the path relative to each OWNERS directory, and from a root <code>filters:</code> file being a <code>FullConfig</code> (which cannot also carry top-level <code>approvers:</code>). A regression there would silently reintroduce over-approval while all these tests stay green. I verified the real parse by hand (root <code>filters: {&quot;.*&quot;: kueue-approvers, &quot;^Makefile$&quot;: release-team}</code> plus <code>cmd/OWNERS</code> yields <code>Approvers(Makefile)={kueue,release}</code> and <code>Approvers(cmd/main.go)={kueue,cmd}</code>), but no checked-in test exercises it. Add one fixture built from real OWNERS content (or at least a <code>repoowners</code> test asserting the subset direction) for this security-sensitive fix.
+</li>
+<li>excerpt:<pre><code>for file, approvers := range test.filterApprovers {
+    fr.approversMap[file] = fr.Approvers(file).Union(setToLowerMulti(approvers))
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Legacy <code>TestRemoveSubdirs</code> cases prune only because <code>∅ ⊆ ∅</code></h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L759-L790">pkg/plugins/approve/approvers/owners_test.go:759-790</a></code>
+</li>
+<li>concern: These cases provide <code>dirFiles</code> but no <code>fileApprovers</code>, so every <code>Approvers(file)</code> is empty and <code>coveredBy</code> succeeds vacuously. They still validate the walk, but they do not exercise the claim that pruning is preserved when approvers are inherited. Give at least one no-filter nested case realistic approvers (subdirectory set ⊇ parent set) so that guarantee is asserted rather than accidental. Real files always have a non-empty approver set here, since <code>FindApproverOwnersForFile</code> only returns a directory with a non-empty matching entry.
+</li>
+<li>excerpt:<pre><code>{
+    testName:    &quot;Root and One Level Below PR&quot;,
+    directories: sets.New[string](&quot;&quot;, &quot;a/&quot;),
+    dirFiles:    map[string][]string{&quot;&quot;: {&quot;README.md&quot;}, &quot;a/&quot;: {&quot;a/test.go&quot;}},
+    expected:    sets.New[string](&quot;&quot;),
+},</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>o.filenames = newFilenames</code> is dead under a value receiver</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L232-L250">pkg/plugins/approve/approvers/owners.go:232-250</a></code>
+</li>
+<li>concern: <code>computeOwnersSet</code> (and <code>GetOwnersSet</code>) use value receivers, so the "purge the file from our filenames list" assignment never reaches <code>UnapprovedFiles</code>, which reads <code>ap.owners.filenames</code>. This is pre-existing, but the PR moved the body into a named helper where the discarded assignment now looks deliberate. If the intent is to keep <code>auto_approve_unowned_subfolders</code> files out of the approval check, that does not happen for a PR that also changes another file owned by the same OWNERS file; otherwise delete the assignment and the stale comment. Not required for this fix.
+</li>
+<li>excerpt:<pre><code>    }
+    o.filenames = newFilenames
+    o.removeSubdirs(owners, dirFiles)
+    return owners
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span><code>GetOwnersSet</code> clones the memoized set on every call</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L221-L230">pkg/plugins/approve/approvers/owners.go:221-230</a></code>
+</li>
+<li>concern: All in-repo callers only read the result, so the defensive <code>Clone()</code> adds an O(n) copy to each of the many calls the memoization is meant to make cheap. Either return the memoized set with a comment that it is read-only, or keep the clone and note that the per-call allocation is intentional. Low impact either way.
+</li>
+<li>excerpt:<pre><code>o.ownersSet.once.Do(func() {
+    o.ownersSet.set = o.computeOwnersSet()
+})
+// Callers may modify the returned set, so they get a copy of the memoized one.
+return o.ownersSet.set.Clone()</code></pre>
+</li></ul>
+<h3><span class="tag c-blue">question</span>Release note for stricter filter-scoped approvals?</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/site/content/en/docs/components/plugins/approve/approvers/_index.md#L14-L21">site/content/en/docs/components/plugins/approve/approvers/_index.md:14-21</a></code>
+</li>
+<li>concern: The docs only say subdirectories inherit the parent's approvers and never describe <code>filters:</code>; operators whose root OWNERS is a <code>FullConfig</code> with a narrow filter will start seeing an extra required OWNERS file on PRs that previously self-approved. That is the point of the fix, but it is an observable behavior change worth calling out in a release note or a docs sentence.
+</li>
+<li>excerpt:<pre><code>* Approval is done on a per directory basis and subdirectories inherit their parents directory&#x27;s approvers</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Invariant against <code>UnapprovedFiles</code>: an OWNERS file is approved only when every changed file mapped to it has a non-empty <code>Approvers(file)</code> ∩ current approvers. Dropping a subdirectory keyed by dir D against parent P requires each D file to be approved by all approvers of some P file; that P file must itself be approved by one of them, so the D file is approved. The direction of the subset check is correct.
+</li>
+<li>Real <code>repoowners</code> behavior: with a root <code>FullConfig</code> (<code>.*</code> → kueue-approvers, <code>^Makefile$</code> → release-team) and <code>cmd/OWNERS</code> → cmd-approver, <code>Approvers(&quot;Makefile&quot;)={kueue,release}</code> and <code>Approvers(&quot;cmd/main.go&quot;)={kueue,cmd}</code>; coverage fails and <code>cmd</code> is kept. A root <code>README.md</code> under <code>.*</code> covers it, which is sound because the root OWNERS entry is only approved when every root file is.
+</li>
+<li>No-filter behavior: <code>SimpleConfig</code> layers are added for every ancestor directory for both files, so the subdirectory file's union is a superset of any parent file's; pruning is unchanged.
+</li>
+<li><code>no_parent_owners</code>: the upward walk stops before crossing a cut point, matching <code>entriesForFile</code>, so a subdirectory is not compared with (or approved by) an ancestor outside its inheritance chain.
+</li>
+<li>Iteration order: <code>sets.List</code> sorts a directory before its descendants; comparing a subdirectory with a grandparent after its closest parent was removed is still sound because the grandparent witness alone implies coverage.
+</li>
+<li>Empty approver sets do not create a bypass: an unapprovable file (e.g. a <code>FullConfig</code> filter miss) makes its OWNERS file permanently unapproved, so a vacuous <code>∅ ⊆ ∅</code> result only affects an already-unapprovable PR.
+</li>
+<li>Auto-approve handling: files skipped by <code>IsAutoApproveUnownedSubfolders</code> are omitted from both <code>owners</code> and <code>dirFiles</code> together, so no dangling directory keys are produced.
+</li>
+<li>Memoization: the cache is a shared <code>*ownersSetCache</code> held by value copies, guarded by <code>sync.Once</code>, and the only production constructor is <code>NewOwners</code>; the returned clone keeps callers from mutating it.
+</li>
+<li><code>go test -race ./pkg/plugins/approve/approvers/...</code>, <code>go test ./pkg/plugins/approve/...</code>, <code>go vet</code>, <code>gofmt -l</code>, and <code>git diff --check</code> pass; PR CI (unit, race, lint, integration) is green on this head.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Should the fake-repo filter modeling be backed by a real-OWNERS fixture before merge, given this fixes an approval bypass?
+</li>
+<li>Do we want a release note or docs sentence for repos whose root OWNERS uses <code>filters:</code>?
+</li></ul>
+</main></body></html>

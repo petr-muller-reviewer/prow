@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#871</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>statusreconciler: decouple reconciliation from config change messages</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/871">kubernetes-sigs/prow#871</a> · base <code>main</code> · head_sha <code>70745d2037f4</code> · reviewed_at <code>2026-10-01T17:46:20Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<h2>Verdict</h2>
+<p>Request changes: the retry exhaustion path marks a failed config transition as reconciled and persists past it. A transient API failure can therefore leave newly required presubmits untriggered permanently, which recreates the issue this PR is intended to fix.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Drains config notifications separately from reconciliation and coalesces pending updates.
+</li>
+<li>Builds each reconciliation delta from the last locally reconciled config instead of trusting the notification's <code>Before</code> value.
+</li>
+<li>Logs config delta delivery timeouts with revision information.
+</li>
+<li>Retries failed reconciliation and honors <code>continueOnError</code> while filtering presubmits.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>Keep failed transitions eligible for reconciliation</h3>
+<ul>
+<li>where: <code>pkg/statusreconciler/controller.go:223-234</code>
+</li>
+<li>concern: After retries are exhausted, <code>Run</code> still advances <code>lastReconciled</code> and calls <code>Save()</code>. If a transient GitHub or ProwJob API error prevents triggering a newly added blocking presubmit for all attempts, the next config delta starts from a config that already contains that job, so the presubmit is never retried. The issue spec requires advancing only after relevant work succeeds.
+</li>
+<li>excerpt:<pre><code>if err := c.reconcileWithRetry(ctx, delta, log); err != nil {
+    if ctx.Err() != nil {
+        // Preserve the baseline when shutdown interrupts retries.
+        continue
+    }
+    // Advance the baseline even on failure to unblock later config changes.
+    log.WithError(err).Error(&quot;Giving up reconciling statuses after retries; skipping this transition to avoid blocking later config changes&quot;)
+}
+reconciled := after
+lastReconciled = &amp;reconciled
+log.WithField(&quot;duration&quot;, fmt.Sprintf(&quot;%v&quot;, time.Since(start))).Info(&quot;Statuses reconciled&quot;)
+c.statusClient.Save()</code></pre>
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Share the config loader in the new tests</h3>
+<ul>
+<li>where: <code>pkg/statusreconciler/controller_test.go:1352-1363,1446-1457</code>
+</li>
+<li>concern: Both new controller tests duplicate the same YAML unmarshalling and presubmit-regex setup closure. A shared test helper would keep this setup in one place.
+</li>
+<li>excerpt:<pre><code>mustConfig := func(data string) config.Config {
+    var c config.Config
+    if err := yaml.Unmarshal([]byte(data), &amp;c); err != nil {
+        t.Fatalf(&quot;could not unmarshal config: %v&quot;, err)
+    }
+    for _, presubmits := range c.PresubmitsStatic {
+        if err := config.SetPresubmitRegexes(presubmits); err != nil {
+            t.Fatalf(&quot;could not set presubmit regexes: %v&quot;, err)
+        }
+    }
+    return c
+}</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>The controller now ignores a missed delta's <code>Before</code> value when forming later transitions.
+</li>
+<li>The config agent emits a warning with old and new revision fields when a subscriber times out.
+</li>
+<li><code>continueOnError</code> is applied to changed-file filtering failures.
+</li>
+<li><code>CONTRIBUTING.md</code> contains no local code style rules beyond generic Kubernetes contribution references.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Could the recovery test exercise a real <code>config.Agent.Set()</code> delivery timeout while reconciliation is busy, including an assertion on the timeout warning?
+</li></ul>
+</main></body></html>

@@ -31,31 +31,33 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>peribolos: add --ignore-repos flag for team-repo reconciliation</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/737">kubernetes-sigs/prow#737</a> · main_sha <code>71428b9c282e</code> · state <code>open</code> · labels <code></code> · triaged_at <code>2026-07-21T23:36:29Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/issues/737">kubernetes-sigs/prow#737</a> · main_sha <code>71428b9c282e</code> · state <code>open</code> · labels <code>kind/feature, area/peribolos</code> · triaged_at <code>2026-12-22T15:39:38Z</code></div>
 <div class="badges"><span class="badge c-green">verdict: accepted</span></div>
 <details><summary>Full metadata</summary><pre><code>issue: kubernetes-sigs/prow#737
 title: &quot;peribolos: add --ignore-repos flag for team-repo reconciliation&quot;
 state: open
-labels: &quot;&quot;
+labels: kind/feature, area/peribolos
 main_sha: 71428b9c282ee8c9e7e9512068fccce86e7915da
-triaged_at: 2026-07-21T23:36:29Z
+triaged_at: 2026-12-22T15:39:38Z
 verdict: accepted
 refresh_log:
   - previous_triaged_at: 2026-05-30T13:33:41Z
     summary: Contributor volunteered to implement; another commenter suggested a companion --ignore-private-repos flag to avoid leaking private repo names via --ignore-repos values.
+  - previous_triaged_at: 2026-07-21T23:36:29Z
+    summary: Labels kind/feature and area/peribolos applied (petr-muller, 2026-10-10) per prior advice. PR #802 remains open (&quot;Fixes #737&quot;). No new substantive comments. Main advanced with unrelated peribolos work (end-of-run change report, org role management); issue still open.
 advice:
-  advised_at: 2026-10-10T15:31:57Z
-  based_on_triaged_at: 2026-07-21T23:36:29Z</code></pre></details>
+  advised_at: 2026-12-22T15:41:12Z
+  based_on_triaged_at: 2026-12-22T15:39:38Z</code></pre></details>
 <h2>Findings</h2>
 <h3><span class="tag c-amber">cause</span>No per-repo escape hatch in configureTeamRepos</h3>
 <ul>
 <li>detail: <code>configureTeamRepos</code> performs unconditional subtractive reconciliation. Any repo present in GitHub's team-repo list but absent from the YAML <code>want</code> map is removed (<code>permission = None</code>). There is no mechanism to declare a repo out of scope. The <code>--ignore-secret-teams</code> / <code>--ignore-enterprise-teams</code> pattern exists for teams but was never extended to repos.
 </li>
-<li>evidence: <code>cmd/peribolos/main.go:1495-1500</code>
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L1495-L1500">cmd/peribolos/main.go:1495-1500</a></code>
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>configureTeamRepos — primary function to modify</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1468-1532</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L1468-L1532">cmd/peribolos/main.go:1468-1532</a></code>
 </li>
 <li>excerpt:<pre><code>want := team.Repos
 have := map[string]github.RepoPermissionLevel{}
@@ -68,7 +70,7 @@ for haveRepo := range have {
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>options struct — where the new flag field goes</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:46-70</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L46-L70">cmd/peribolos/main.go:46-70</a></code>
 </li>
 <li>excerpt:<pre><code>ignoreSecretTeams     bool   // existing precedent
 ignoreEnterpriseTeams bool   // existing precedent
@@ -76,7 +78,7 @@ ignoreEnterpriseTeams bool   // existing precedent
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Flag registration — convention to follow</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:80-103</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L80-L103">cmd/peribolos/main.go:80-103</a></code>
 </li>
 <li>excerpt:<pre><code>flags.BoolVar(&amp;o.ignoreSecretTeams, &quot;ignore-secret-teams&quot;, false, &quot;...&quot;)
 flags.BoolVar(&amp;o.ignoreEnterpriseTeams, &quot;ignore-enterprise-teams&quot;, false, &quot;...&quot;)
@@ -84,19 +86,19 @@ flags.BoolVar(&amp;o.ignoreEnterpriseTeams, &quot;ignore-enterprise-teams&quot;,
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Outer call site for configureTeamRepos</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1007-1013</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L1007-L1013">cmd/peribolos/main.go:1007-1013</a></code>
 </li>
 <li>excerpt:<pre><code>if err := configureTeamRepos(client, githubTeams, name, orgName, team); err != nil {</code></pre>
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Recursive child-team call — must propagate ignore set</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main.go:1525-1527</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main.go#L1525-L1527">cmd/peribolos/main.go:1525-1527</a></code>
 </li>
 <li>excerpt:<pre><code>if err := configureTeamRepos(client, githubTeams, childName, orgName, childTeam); err != nil {</code></pre>
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>TestConfigureTeamRepos — test patterns to extend</h3>
 <ul>
-<li>where: <code>cmd/peribolos/main_test.go:2680-2888</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/cmd/peribolos/main_test.go#L2680-L2888">cmd/peribolos/main_test.go:2680-2888</a></code>
 </li>
 <li>excerpt: table-driven tests covering add/update/remove/child-team scenarios; no ignore cases yet
 </li></ul>
@@ -112,6 +114,14 @@ flags.BoolVar(&amp;o.ignoreEnterpriseTeams, &quot;ignore-enterprise-teams&quot;,
 </li>
 <li>ref: comments on kubernetes-sigs/prow#737
 </li></ul>
+<h2>Since previous triage</h2>
+<ul>
+<li>Labels <code>kind/feature</code> and <code>area/peribolos</code> were applied (petr-muller, 2026-10-10), matching the prior advice; no other comments or events.
+</li>
+<li>PR #802 ("peribolos: add --ignore-repos flag for team repo reconciliation", open, <code>Fixes #737</code>) remains the in-flight fix; it adds case-insensitive <code>--ignore-repos</code>, skips ignored repos on both sides of the diff, and includes tests. Note it does not include the <code>--ignore-private-repos</code> companion flag StarMiner99 suggested — check scope on review.
+</li>
+<li>main advanced with peribolos work (end-of-run change report, org role management, change-report review fixes) but nothing addressing this issue; referenced line numbers in Findings may have drifted.
+</li></ul>
 <h2>Checked</h2>
 <ul>
 <li><code>configureTeamRepos</code> does not accept an <code>options</code> struct — signature extension required; both call sites (outer loop line 1011, recursive line 1526) must be updated.
@@ -122,11 +132,11 @@ flags.BoolVar(&amp;o.ignoreEnterpriseTeams, &quot;ignore-enterprise-teams&quot;,
 </li>
 <li>No YAML schema changes to <code>pkg/config/org</code> needed for the CLI-flag approach.
 </li>
-<li><code>configureTeams</code> (<code>main.go:713</code>) already models passing an ignore parameter through a reconciliation function — good reference for the implementor.
+<li><code>configureTeams</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/71428b9c282ee8c9e7e9512068fccce86e7915da/main.go#L713">main.go:713</a></code>) already models passing an ignore parameter through a reconciliation function — good reference for the implementor.
 </li></ul>
 <h2>Next steps</h2>
 <ul>
-<li>Apply labels: <code>kind/feature</code>, <code>area/peribolos</code>, <code>help-wanted</code>.
+<li>Labels applied (2026-10-10). Track/review PR #802 instead of duplicating; verify it skips ignored repos on both add/update and removal, propagates the ignore set through child-team recursion, and decide whether the missing <code>--ignore-private-repos</code> companion is in scope.
 </li>
 <li>Comment on issue: welcome SaaiAravindhRaja's offer to implement; ask them to clarify the edge case — if a repo appears in both the YAML <code>want</code> map and <code>--ignore-repos</code>, should it be skipped entirely (no add/update) or only protected from removal? Also ask whether they intend to scope in the <code>--ignore-private-repos</code> companion flag StarMiner99 suggested, or leave it for a follow-up.
 </li>
@@ -136,11 +146,17 @@ flags.BoolVar(&amp;o.ignoreEnterpriseTeams, &quot;ignore-enterprise-teams&quot;,
 </li></ul>
 <h2>Advice</h2>
 <ol>
-<li><strong>Review/track PR #802 instead of duplicating the implementation.</strong> It is open and directly addresses the requested flag, including case-insensitive matching, child-team propagation, and tests. Its implementation also chooses to skip ignored repos entirely and adds <code>--ignore-private-repos</code> and <code>--ignore-internal-repos</code>, so review whether that expanded scope is appropriate. No review decision is recorded.
+<li><strong>PR #802 is CONFLICTING with main — ask the author to rebase before review.</strong> Live state: open, author SaaiAravindhRaja, mergeable=CONFLICTING, no review decision. main has advanced (peribolos change report, org role management). Rationale: reviewing an unmergeable diff wastes effort and the conflict is likely in the same <code>cmd/peribolos/main.go</code> region.
+<pre><code>gh pr comment 802 --repo kubernetes-sigs/prow --body &quot;&gt; *This was generated by AI during triage.*
+
+This PR now conflicts with main (peribolos gained the end-of-run change report and org role management since it was opened). Could you rebase onto main and re-run the tests? Happy to review once it merges cleanly.&quot;</code></pre>
+</li>
+<li><strong>Review/track PR #802 once rebased — don't duplicate.</strong> It directly implements the requested flag (case-insensitive matching, child-team propagation, tests). During review check: ignored repos skipped on both add/update and removal, ignore set propagated through the recursive child-team call, table-driven tests for ignore-only / want+ignore / child-team cases, and whether the missing <code>--ignore-private-repos</code> companion (StarMiner99's suggestion) should be in scope or a follow-up.
 <pre><code>gh pr diff 802 --repo kubernetes-sigs/prow</code></pre>
 </li>
-<li><strong>Add the missing feature and component labels.</strong> The issue currently has no labels; <code>kind/feature</code> and <code>area/peribolos</code> are available. <code>help wanted</code> is available too, but the existing contributor PR is already in flight, so it is not needed to solicit work.
-<pre><code>gh issue edit 737 --repo kubernetes-sigs/prow --add-label &quot;kind/feature&quot; --add-label &quot;area/peribolos&quot;</code></pre>
+<li><strong>Labels already applied</strong> (2026-10-10: <code>kind/feature</code>, <code>area/peribolos</code>) — nothing further to add; <code>help-wanted</code> is unnecessary with a contributor PR in flight.
+</li>
+<li><strong>Answer the open edge-case question in the issue before merge.</strong> The contributor's PR skips ignored repos entirely (add/update/remove), which resolves the "want + ignore" question in the strictest way — confirm that semantics is acceptable, either in review or in the issue comment.
 </li></ol>
 <h2>Open questions</h2>
 <ul>

@@ -44,7 +44,7 @@ legitimacy: LEGITIMATE
 effort: 3
 recommended_labels: [kind/bug, area/tide]
 advice:
-  advised_at: 2026-10-28T01:19:37Z
+  advised_at: 2026-12-22T15:46:25Z
   based_on_triaged_at: 2026-10-28T01:17:50Z</code></pre></details>
 <h2>Verdict</h2>
 <p><strong>Accepted — keep open; effort level 3.</strong></p>
@@ -86,17 +86,17 @@ advice:
 <p><strong>Suggested Action</strong>: Keep open and continue triage; gather a deterministic reproduction before selecting a fix.</p>
 <h2>Research findings</h2>
 <h3>How it works today</h3>
-<p><code>syncSubpool</code> accumulates individual and batch results, then chooses one action (<code>pkg/tide/tide.go:1859-1880</code>). Individual successes must have a matching current base (or skip-retest sentinel) when reconstructed from contexts (<code>pkg/tide/tide.go:1116-1129</code>); missing/failed required current-base jobs put a PR in <code>missings</code> (<code>pkg/tide/tide.go:1151-1210</code>).</p>
-<p>Batch candidates need acceptable head contexts, but may have stale-base successes: <code>pickBatch</code> uses <code>isRetestEligible</code>, not current-base success classification (<code>pkg/tide/tide.go:1271-1327,1335-1381</code>). This is intentional retesting eligibility, not by itself a bug. <code>pickNewBatch</code> checks Git merge compatibility, which cannot detect semantic/test incompatibility (<code>pkg/tide/tide.go:1227-1263</code>).</p>
-<p><code>accumulateBatch</code> groups jobs by refs and combines the best results per context. A missing or failing required context makes the batch invalid; only successful and pending sets are returned (<code>pkg/tide/tide.go:1016-1113</code>). Importantly, missing jobs also use <code>failureState</code>, so adding a failure return naively would conflate incomplete job sets with actual CI failures. <code>takeAction</code> prefers a successful batch, then a ready individual PR when no batch is pending, then a new batch, then a serial retest (<code>pkg/tide/tide.go:1615-1665</code>).</p>
-<p><code>trigger</code> deduplicates batch jobs using an index keyed by job, repo, base, and PR numbers/SHAs. Completed unsuccessful jobs are excluded from that index and can be retried (<code>pkg/tide/tide.go:1557-1612,2259-2287</code>). A <code>TRIGGER_BATCH</code> history action alone does not prove every batch job was recreated: nonfailed jobs are reused.</p>
+<p><code>syncSubpool</code> accumulates individual and batch results, then chooses one action (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1859-L1880">pkg/tide/tide.go:1859-1880</a></code>). Individual successes must have a matching current base (or skip-retest sentinel) when reconstructed from contexts (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1116-L1129">pkg/tide/tide.go:1116-1129</a></code>); missing/failed required current-base jobs put a PR in <code>missings</code> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1151-L1210">pkg/tide/tide.go:1151-1210</a></code>).</p>
+<p>Batch candidates need acceptable head contexts, but may have stale-base successes: <code>pickBatch</code> uses <code>isRetestEligible</code>, not current-base success classification (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1271-L1327">pkg/tide/tide.go:1271-1327</a>,1335-1381</code>). This is intentional retesting eligibility, not by itself a bug. <code>pickNewBatch</code> checks Git merge compatibility, which cannot detect semantic/test incompatibility (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1227-L1263">pkg/tide/tide.go:1227-1263</a></code>).</p>
+<p><code>accumulateBatch</code> groups jobs by refs and combines the best results per context. A missing or failing required context makes the batch invalid; only successful and pending sets are returned (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1016-L1113">pkg/tide/tide.go:1016-1113</a></code>). Importantly, missing jobs also use <code>failureState</code>, so adding a failure return naively would conflate incomplete job sets with actual CI failures. <code>takeAction</code> prefers a successful batch, then a ready individual PR when no batch is pending, then a new batch, then a serial retest (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1615-L1665">pkg/tide/tide.go:1615-1665</a></code>).</p>
+<p><code>trigger</code> deduplicates batch jobs using an index keyed by job, repo, base, and PR numbers/SHAs. Completed unsuccessful jobs are excluded from that index and can be retried (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1557-L1612">pkg/tide/tide.go:1557-1612</a>,2259-2287</code>). A <code>TRIGGER_BATCH</code> history action alone does not prove every batch job was recreated: nonfailed jobs are reused.</p>
 <h3>Root cause</h3>
 <p><strong>High confidence in the conditional control-flow mechanism; moderate confidence that it explains the reported incidents.</strong> At a stable base, if all individual results need retesting, at least two PRs remain batch-eligible and merge-compatible, and no batch is classified pending or successful when each sync observes it, Tide can repeatedly select the same batch before reaching serial retesting. Fast failure of a required batch context before the following sync is one sufficient scenario. Because any required failure dominates the aggregate, other batch jobs can still be running while <code>batchPending</code> is empty.</p>
 <p><strong>Correction to the previous triage:</strong> ignoring failed batches alone does not establish a livelock. If a valid pending batch is observed and there are no serial successes or pendings, <code>takeAction</code> can start a serial retest; if a serial success exists and no batch is pending, Tide can merge it. These branches are explicitly tested. In PR #538's incident log, multiple pending-batch snapshots show WAIT, but the excerpt does not include individual buckets, so it does not establish why the serial branch was unavailable.</p>
 <p>No runtime reproduction was executed, and no incident deployment revision or complete job/status timeline was supplied. The renewed statement that the bug remains is evidence to continue investigation, not proof of a particular root cause. The newer #1041 analysis was withdrawn and supplies no independent validation. History search for the action-order/failure-state constructs leads back to the 2024 source move, so no recent regression commit is established.</p>
 <h3>Tests and docs</h3>
-<p><strong>Coverage: Partial.</strong> <code>TestAccumulateBatch</code> covers failure, missing-required-job and success-after-failure behavior (<code>pkg/tide/tide_test.go:91-219</code>). <code>TestTakeActionV2</code> intentionally expects failed batch jobs to retry (<code>pkg/tide/tide_test.go:2053-2091</code>) and verifies serial retesting while a batch is pending (<code>pkg/tide/tide_test.go:2093-2113,2162-2186</code>). The examined coverage checks isolated decisions; it does not establish eventual progress across repeated failing-batch syncs. No tests were run for this analysis-only task.</p>
-<p>The author guide promises automatic retesting after the base advances and documents batch priority (<code>site/content/en/docs/components/core/tide/pr-authors.md:37-43</code>). A scheduling fix must preserve required-test gating and useful batch throughput.</p>
+<p><strong>Coverage: Partial.</strong> <code>TestAccumulateBatch</code> covers failure, missing-required-job and success-after-failure behavior (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide_test.go#L91-L219">pkg/tide/tide_test.go:91-219</a></code>). <code>TestTakeActionV2</code> intentionally expects failed batch jobs to retry (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide_test.go#L2053-L2091">pkg/tide/tide_test.go:2053-2091</a></code>) and verifies serial retesting while a batch is pending (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide_test.go#L2093-L2113">pkg/tide/tide_test.go:2093-2113</a>,2162-2186</code>). The examined coverage checks isolated decisions; it does not establish eventual progress across repeated failing-batch syncs. No tests were run for this analysis-only task.</p>
+<p>The author guide promises automatic retesting after the base advances and documents batch priority (<code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/site/content/en/docs/components/core/tide/pr-authors.md#L37-L43">site/content/en/docs/components/core/tide/pr-authors.md:37-43</a></code>). A scheduling fix must preserve required-test gating and useful batch throughput.</p>
 <h3>Proposed approach</h3>
 <p><strong>Recommended: failure-aware serial fallback.</strong> First capture a multi-sync reproduction, then distinguish an actually failed required batch job from missing jobs. Carry a valid failed-batch signal from accumulation into scheduling, scoped to the same base and PR heads. When the pool would otherwise retry an unchanged failed combination indefinitely, give a missing individual retest a chance to run; preserve the normal merge-success path and do not merge stale individual greens. Once that serial result passes, normal merging can advance the base.</p>
 <ul>
@@ -137,11 +137,11 @@ advice:
 <ul>
 <li>detail: With stale individual results, at least two batch-eligible PRs, and no batch classified pending or successful at each sync, <code>takeAction</code> can repeatedly select the same batch before individual retesting. This is a code-supported hypothesis, not a reproduced explanation of the incidents; a pending batch can allow individual retesting.
 </li>
-<li>evidence: <code>pkg/tide/tide.go:1615-1665</code>; <a href="https://github.com/kubernetes-sigs/prow/issues/474#issuecomment-4027955562">March 10 qualification</a>.
+<li>evidence: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1615-L1665">pkg/tide/tide.go:1615-1665</a></code>; <a href="https://github.com/kubernetes-sigs/prow/issues/474#issuecomment-4027955562">March 10 qualification</a>.
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Batch accumulation omits invalid batches</h3>
 <ul>
-<li>where: <code>pkg/tide/tide.go:1082-1113</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1082-L1113">pkg/tide/tide.go:1082-1113</a></code>
 </li>
 <li>excerpt:<pre><code>case pendingState:
     pendingBatch = state.prs
@@ -152,7 +152,7 @@ case successState:
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Stale successes remain eligible for batch retesting</h3>
 <ul>
-<li>where: <code>pkg/tide/tide.go:1116-1210,1271-1381</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1116-L1210">pkg/tide/tide.go:1116-1210</a>,1271-1381</code>
 </li>
 <li>excerpt:<pre><code>if c.isRetestEligible(sp.log, &amp;pr, cc[pr.Number]) {
     candidates = append(candidates, pr)
@@ -162,7 +162,7 @@ case successState:
 </li></ul>
 <h3><span class="tag c-blue">related-code</span>Completed unsuccessful batch jobs can retry</h3>
 <ul>
-<li>where: <code>pkg/tide/tide.go:1557-1612,2259-2287</code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b99244a63a72e55978010020b225d27637bf4051/pkg/tide/tide.go#L1557-L1612">pkg/tide/tide.go:1557-1612</a>,2259-2287</code>
 </li>
 <li>excerpt:<pre><code>if pj.Complete() &amp;&amp; pj.Status.State != prowapi.SuccessState {
     return nil
@@ -239,15 +239,18 @@ case successState:
 <li>Retain <code>kind/bug</code> and <code>area/tide</code>; do not add newcomer or priority labels on present evidence.
 </li></ul>
 <h2>Advice</h2>
-<p>No change since triage at 2026-10-28T01:17:50Z: #474 remains open with <code>kind/bug</code> and <code>area/tide</code>, no assignee or milestone, and no new comments or cross-references. PR #538 remains closed and unmerged; #643 merged only an observability improvement. No active linked fix was identified. The existing next steps still apply.</p>
+<p>No change since triage at 2026-10-28T01:17:50Z (confirmed by <code>/triage:refresh</code> and this run): #474 remains open with <code>kind/bug</code> and <code>area/tide</code>, no assignee or milestone, and no new comments or cross-references. PR #538 remains closed and unmerged (<code>mergedAt</code> null); #643 merged only an observability improvement on 2026-03-09. No active fix is in flight, so there is no PR to review or link.</p>
 <h3>Suggested action: request the evidence needed for reproduction</h3>
-<p>The unresolved finding is why individual retesting did not rescue the pool. Ask for complete successive sync states before choosing a scheduling change; the latest human comment only says the issue remains. Suggested command (not executed):</p>
+<p>The unresolved finding is why individual retesting did not rescue the pool ([cause] Conditional starvation of individual retesting). The last human comment only says the problem remains. Ask for complete successive sync states before choosing a scheduling change. Suggested command (not executed):</p>
 <pre><code>gh issue comment 474 --repo kubernetes-sigs/prow --body &#x27;&gt; *This was generated by AI during triage.*
 
 @bn222 @Prucek could you share a recent occurrence with successive Tide sync logs showing prs-passing, prs-pending, prs-missing, batch-passing, batch-pending, actions and targets? Please include job/context timestamps, base and PR-head SHAs, Tide revision, sync period, and relevant job/batching configuration.
 
 Tide can trigger an individual retest while a batch is pending. We need to understand why that did not make progress here, including whether a required batch job failed before the next sync. PR #538 closed unmerged; a reproduction would help decide whether to revive that approach or use individual retesting after batch failure.&#x27;</code></pre>
-<p>Keep the issue open and retain its existing labels; no label edit or fresh PR link is needed. The level-3 assessment does not justify newcomer labels, and there is no evidence for a priority, milestone, or assignment recommendation. Decide whether to revive or replace #538 after reproduction and maintainer agreement on fallback behavior.</p>
+<h3>No label, milestone, or close action</h3>
+<p>Both <code>kind/bug</code> and <code>area/tide</code> are already applied and correct. Effort level 3 rules out <code>good-first-issue</code>/<code>help-wanted</code>; there is no evidence for a priority label, milestone, or assignment. The issue is legitimately open — closing is not warranted.</p>
+<h3>After reproduction: revive or replace #538</h3>
+<p>Once the sync evidence is captured and a fallback policy is agreed with Tide maintainers, decide whether to revive PR #538 (batch shrinking) or implement failure-aware serial fallback. No implementation is in flight; do not start duplicate work before that agreement.</p>
 <h2>Open questions</h2>
 <ul>
 <li>Could you provide successive sync logs including <code>prs-passing</code>, <code>prs-pending</code>, <code>prs-missing</code>, <code>batch-passing</code>, <code>batch-pending</code>, actions and targets, so we can determine what prevented an individual retest while the recorded batch remained pending?

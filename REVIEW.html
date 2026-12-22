@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1144</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>feat(peribolos): manage pull request creation caps</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1144">kubernetes-sigs/prow#1144</a> · base <code>main</code> · head_sha <code>7fdef10455af</code> · reviewed_at <code>2026-12-22T14:42:08Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-amber">gate: hold</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1144
+title: &quot;feat(peribolos): manage pull request creation caps&quot;
+head_sha: 7fdef10455afcff72cc10904d0597e1131beadd4
+base: main
+reviewed_at: 2026-12-22T14:42:08Z
+verdict: request-changes
+gate:
+  decision: hold
+  gated_at: 2026-12-22T15:05:27Z
+  gated_head_sha: 7fdef10455afcff72cc10904d0597e1131beadd4
+  reviewed_head_sha: 7fdef10455afcff72cc10904d0597e1131beadd4</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Hold.</strong></p>
+<p>On reviewed head <code>7fdef10455afcff72cc10904d0597e1131beadd4</code>, a single repository 404 still makes the dump omit later enabled caps. Fix that behavior and explicitly disposition the report attribution and Go interface compatibility changes before merging. The archival case is non-blocking because archived repositories cannot accept new pull requests.</p>
+<h3>Findings disposition</h3>
+<ul>
+<li><strong>Non-blocking · REVIEW.md · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1701-L1729">cmd/peribolos/main.go:1701-1729</a></code>.</strong> If cap reconciliation fails and archival succeeds, the next run skips the archived repository. The cap has no effect while the repository is archived. If someone later unarchives it, a reconciliation run can repair the cap.
+</li>
+<li><strong>Should fix before merge · REVIEW.md · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L561-L573">cmd/peribolos/main.go:561-573</a></code>.</strong> A single repository 404 still suppresses cap lookups for later repositories. Continue after a repository-local failure and test that later enabled caps survive both 404 and 405. The 405 path already continues.
+</li>
+<li><strong>Should fix before merge · REVIEW.md · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1729-L1737">cmd/peribolos/main.go:1729-1737</a></code>.</strong> A successful cap change followed by a failed rename still reports the desired name. Record the existing name when GitHub rejects the rename.
+</li></ul>
+<h3>Independent merge risk</h3>
+<ul>
+<li><strong>Go source compatibility · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/pkg/github/client.go#L69-L70">pkg/github/client.go:69-70</a></code>, <code>:226-227</code>, <code>:291-297</code>.</strong> Adding methods to the exported organization and repository client interfaces also expands <code>github.Client</code>. Downstream custom clients and mocks that implement those interfaces themselves must add the methods to compile. This applies at build time, independent of Peribolos config. Preserve the existing method sets or explicitly document the breaking change and migration.
+</li>
+<li><strong>Existing dump workflows · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L334-L338">cmd/peribolos/main.go:334-338</a></code>, <code>:561-573</code>.</strong> Existing <code>--dump</code> runs gain cap requests and can emit new config blocks even when the operator has never configured cap management in Peribolos. Dump jobs on large orgs incur extra API calls and may see permission or support warnings. Apply operations still require a cap block and the corresponding fix flag. The CLI docs describe the new output fields.
+</li>
+<li><strong>New cap configurations · <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1247-L1249">cmd/peribolos/main.go:1247-1249</a></code>, <code>:1468-1470</code>, <code>:1714-1729</code>.</strong> First-time reconciliation and private-to-public transitions still depend on live endpoint behavior. Verify unset-cap reads, visibility transitions, and whether repo reads return inherited org caps before relying on dumped caps as desired config. This risk applies to the new cap settings and to dump-and-apply workflows.
+</li></ul>
+<h2>Verdict</h2>
+<p>Request changes.</p>
+<p>A failed cap operation can be followed by successful archival, which prevents retrying the requested cap. The dump also stops reading all repository caps after one repository returns 404, and a partial update can report the change under a repository name that GitHub rejected.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds optional organization and repository cap settings to Peribolos configuration.
+</li>
+<li>Reconciles caps through GitHub's interaction-limit endpoints under the existing org and repo fix flags.
+</li>
+<li>Adds enabled caps to dumped configs and successful cap changes to the JSON report.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>Defer archival until cap reconciliation succeeds</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1714-L1729">cmd/peribolos/main.go:1714-1729</a></code>
+</li>
+<li>concern: With <code>archived: true</code> and <code>--allow-repo-archival</code>, a failed cap GET or PATCH still allows the subsequent repository update to archive the repo. Retrying the same config skips the archived repo at lines 1701–1704 and can succeed with the cap still unapplied. Defer the archival field until the cap step succeeds.
+</li>
+<li>excerpt:<pre><code>} else if capChanged, err := configureRepoPullRequestCreationCap(client, orgName, existing.Name, wantRepo.PullRequestCreationCap, isNew); err != nil {
+    repoLogger.WithError(err).Error(&quot;failed to configure pull request creation cap&quot;)
+    allErrors = append(allErrors, err)
+} else if capChanged {
+    changed = append(changed, pullRequestCreationCapField)
+}
+delta := newRepoUpdateRequest(*existing, wantName, wantRepo)</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Continue dumping other repos after a repository-scoped 404</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L561-L568">cmd/peribolos/main.go:561-568</a></code>
+</li>
+<li>concern: GitHub documents 404 as “Resource not found” for this repo-scoped endpoint. A repo removed between the metadata and cap reads can return 404, causing <code>--dump</code> to skip every later repo's enabled cap. Continue to the next repo and address retry overhead in the client if needed. <a href="https://docs.github.com/en/rest/interactions/repos?apiVersion=2022-11-28#get-pull-request-creation-cap-for-a-repository">GitHub REST API</a>
+</li>
+<li>excerpt:<pre><code>case github.IsNotFound(err):
+    // The API is likely unavailable, and the client retries every 404
+    // with backoff, so do not pay for that on each remaining repo.
+    logrus.WithError(err).Warnf(&quot;Pull request creation cap not found for %s/%s; omitting caps for it and all remaining repos from dump&quot;, orgName, repo.Name)
+    dumpRepoCaps = false</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Report a cap update under the repository name GitHub kept</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1729-L1737">cmd/peribolos/main.go:1729-1737</a></code>
+</li>
+<li>concern: When the repo is matched via <code>previously</code>, the cap PATCH uses <code>existing.Name</code>. If the cap succeeds and the subsequent rename fails, the report records the applied cap under <code>wantName</code>, which may name a nonexistent repository. Use the existing name until the rename succeeds.
+</li>
+<li>excerpt:<pre><code>if len(changed) &gt; 0 {
+    report.record(change{Kind: kindRepo, Org: orgName, Target: wantName, Action: actionUpdate, ChangedFields: changed})
+}</code></pre>
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Standards review found no documented violations in the changed code. The PR description served as the spec.
+</li>
+<li>Confirmed that the GitHub REST API version used by Prow defines both GET and PATCH endpoints, their response status and fields, and the limits used for validation. <a href="https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.2022-11-28.json">GitHub OpenAPI description</a>
+</li>
+<li>The existing unit suites passed with <code>go test ./pkg/github ./pkg/config/org ./cmd/peribolos</code>. <code>git diff --check 2682b4527</code> passed.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>What does a live test org return for an unset cap, a private repository, and a public repo governed by its org cap? Those cases determine first-time reconciliation, private-to-public ordering, and whether a dump would recreate inherited settings as local overrides.
+</li>
+<li>Can GitHub store explicitly configured <code>max_open_pull_requests</code> and <code>include_drafts</code> while a cap is disabled? At <code><a href="https://github.com/kubernetes-sigs/prow/blob/7fdef10455afcff72cc10904d0597e1131beadd4/cmd/peribolos/main.go#L1204-L1208">cmd/peribolos/main.go:1204-1208</a></code>, Peribolos skips those fields when the current and desired caps are already disabled. The PR describes only omitted fields as preserving current values.
+</li></ul>
+</main></body></html>

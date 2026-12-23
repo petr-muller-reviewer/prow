@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1143</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>clonerefs: retry transient promisor fetch failures during checkout and merge</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1143">kubernetes-sigs/prow#1143</a> · base <code>main</code> · head_sha <code>cbcbb877d7ec</code> · reviewed_at <code>2026-12-23T17:17:56Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve — the retry and recovery logic correctly handles the transient promisor fetch failures described in #1142, with only minor test-robustness suggestions.</p>
+<p>The implementation limits retries to partial clones and to the promisor fatal line, excludes deterministic auth/404/<code>not our ref</code> failures, and restores repository state before each retry. Merge recovery resets to the recorded pre-merge SHA (covering early unlinked files, leftover merge state, and already-written merge commits), checkout recovery handles both existing and unborn HEAD, and <code>--no-stat</code> avoids the post-commit diffstat fetch. Non-partial clone command sequences are unchanged.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds a <code>promisorRetryCommand</code> wrapper for partial-clone <code>git checkout</code> and <code>git merge</code>, retrying only when output contains <code>fatal: could not fetch &lt;oid&gt; from promisor remote</code> and no deterministic failure markers.
+</li>
+<li>Restores repository state before each retry: merge resets to the pre-merge HEAD SHA and cleans; checkout resets/cleans when HEAD exists, or restores the unborn HEAD symref and empties the index/worktree.
+</li>
+<li>Passes <code>--no-stat</code> to partial-clone merges so the post-commit diffstat cannot trigger a lazy promisor fetch after HEAD advances.
+</li>
+<li>Factors partial-clone detection into <code>isPartialClone</code>.
+</li>
+<li>Adds unit tests for error classification and state recovery, plus end-to-end tests using a flaky <code>git-upload-pack</code> wrapper.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-amber">should-fix</span>Exact upload-pack call counts make the end-to-end test version-sensitive</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/pkg/pod-utils/clone/clone_test.go#L1717-L1721">pkg/pod-utils/clone/clone_test.go:1717-1721</a></code>
+</li>
+<li>excerpt:<pre><code>countBytes, err := os.ReadFile(countFile)
+check(err)
+if got := strings.TrimSpace(string(countBytes)); got != fmt.Sprintf(&quot;%d&quot;, tc.wantCalls) {
+    t.Errorf(&quot;upload-pack call count = %s, want %d\n%s&quot;, got, tc.wantCalls, FormatRecord(record))
+}</code></pre>
+</li>
+<li>concern: <code>wantCalls</code> depends on exactly when git decides to lazy-fetch (for example, whether <code>merge-tree</code> needs blobs for a content merge, or how checkout batches fetches). A future git version could change that and fail the test without a real regression. Consider asserting that the targeted call failed and a retry succeeded, or documenting the expected call sequence.
+</li></ul>
+<h3><span class="tag c-gray">nit</span>Existing-HEAD checkout recovery is not directly tested</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/pkg/pod-utils/clone/clone.go#L551-L559">pkg/pod-utils/clone/clone.go:551-559</a></code>
+</li>
+<li>excerpt:<pre><code>case retryRecoveryCheckout:
+    if hasPreHEAD {
+        if _, out, err := c.git(&quot;reset&quot;, &quot;--hard&quot;, preHEAD).run(); err != nil {
+            return fmt.Errorf(&quot;git reset --hard %s: %w (output: %s)&quot;, preHEAD, err, out)
+        }
+        if _, out, err := c.git(&quot;clean&quot;, &quot;-ffdx&quot;).run(); err != nil {
+            return fmt.Errorf(&quot;git clean -ffdx: %w (output: %s)&quot;, err, out)
+        }
+        return nil
+    }</code></pre>
+</li>
+<li>concern: The unit tests cover unborn-HEAD checkout recovery and both merge recovery paths, but not this <code>hasPreHEAD</code> branch (the reused-workspace/re-run case). A small test that pre-populates HEAD, simulates a partial checkout, and verifies reset/clean/retry would close the gap.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Retry classification against the real Kueue timeout output from #1142, plus 503, generic upload-pack, <code>not our ref</code>, 403, merge conflict, and bad-ref cases.
+</li>
+<li>Merge recovery semantics: <code>git reset --hard &lt;preHEAD&gt;</code> + <code>git clean -ffdx</code> clears <code>MERGE_HEAD</code>, <code>MERGE_MODE</code>, <code>MERGE_MSG</code>, and <code>AUTO_MERGE</code>, restores unlinked files, and rewinds an already-written merge commit.
+</li>
+<li>Unborn-HEAD checkout recovery (<code>symbolic-ref</code> + <code>read-tree --empty</code> + <code>clean -ffdx</code>), including that it preserves sparse-checkout behavior.
+</li>
+<li><code>git reset --hard</code> does not lazy-fetch in blobless/sparse clones when the pre-merge blobs are already present, so recovery does not depend on the promisor remote being reachable.
+</li>
+<li>Non-partial clone command sequences are unchanged.
+</li>
+<li>The end-to-end test's flaky wrapper: in both merge cases call 4 is the failing <code>git merge</code> and call 5 is the successful retry.
+</li>
+<li><code>go test ./pkg/pod-utils/clone/...</code>, <code>go test -race</code> on the new tests, <code>go vet ./pkg/pod-utils/clone/...</code>, <code>golangci-lint run ./pkg/pod-utils/clone/...</code> (0 issues), and <code>go test ./pkg/clonerefs/...</code>.
+</li>
+<li>Credential exposure through the new retry logging: the retry log (<code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L519-L522">clone.go:519-522</a></code>) records <code>err</code> and <code>cmd</code>, not the captured <code>out</code>, which is where lazy-fetch errors can contain the token-bearing promisor URL; recovery errors (<code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L516">clone.go:516</a></code>) only wrap output from local <code>reset</code>/<code>clean</code>/<code>symbolic-ref</code>/<code>read-tree</code> commands. Checkout/merge commands carry no credentials (the token is only embedded in <code>repositoryURI</code> for fetch, <code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L179-L190">clone.go:179-190</a></code>), and both logrus output and <code>Record</code> entries are censored (<code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L69-L73">clone.go:69-73</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L93-L95">clone.go:93-95</a></code>). No PR-introduced leak found.
+</li>
+<li>Pre-existing behavior, not introduced by this PR: <code>cloneCommand.String()</code> includes all env vars (<code><a href="https://github.com/kubernetes-sigs/prow/blob/cbcbb877d7ec75bc0fccd6da9655fc5d7c289849/clone.go#L644-L645">clone.go:644-645</a></code>), the censoring formatter is process-global and snapshots one token per <code>Run</code>, and partial clone persists the credentialed promisor URL in <code>.git/config</code>.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Would you be open to a regression test that runs a retried checkout/merge with a token embedded in the clone URI and asserts the token appears as <code>CENSORED</code> in both log output and <code>FormatRecord</code>? The existing <code>censorToken</code> tests cover the helper, but not the new retry logging path.
+</li></ul>
+</main></body></html>

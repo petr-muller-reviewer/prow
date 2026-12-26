@@ -31,103 +31,175 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>approve: do not let filter-scoped approvers approve subdirectories</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1139">kubernetes-sigs/prow#1139</a> · base <code>main</code> · head_sha <code>95813493aaaa</code> · reviewed_at <code>2026-12-18T19:20:00Z</code></div>
-<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1139">kubernetes-sigs/prow#1139</a> · base <code>main</code> · head_sha <code>95813493aaaa</code> · reviewed_at <code>2026-12-18T19:26:04Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span><span class="badge c-green">gate: merge</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1139
+title: &quot;approve: do not let filter-scoped approvers approve subdirectories&quot;
+head_sha: 95813493aaaa5f4f74878e79f1e01f6966e59d06
+base: main
+reviewed_at: 2026-12-18T19:26:04Z
+verdict: approve
+gate:
+  decision: merge
+  gated_at: 2026-12-18T19:29:32Z
+  gated_head_sha: 95813493aaaa5f4f74878e79f1e01f6966e59d06
+  reviewed_head_sha: 95813493aaaa5f4f74878e79f1e01f6966e59d06</code></pre></details>
+<h2>Gate</h2>
+<p><strong>Merge</strong> at <code>95813493a</code>.</p>
+<p>The current PR head matches the reviewed commit. The plugin now retains a child directory when approvals of the parent files do not cover every child file. The two outstanding findings in the local review can be addressed after merge. GitHub has no submitted reviews, inline comments, or substantive issue comments raising further concerns.</p>
+<h3>Findings disposition</h3>
+<ul>
+<li><strong>Not addressed, follow-up.</strong> <code>REVIEW.md</code> flagged the comma-joined key at <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L299">pkg/plugins/approve/approvers/owners.go:299</a></code>. A collision requires a malformed entry already in OWNERS and collaborator filtering to be skipped or fail. Valid GitHub logins have unambiguous keys.
+</li>
+<li><strong>Not addressed, follow-up.</strong> <code>REVIEW.md</code> identified a missing case at <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L819">pkg/plugins/approve/approvers/owners_test.go:819</a></code>. The tests still use one file per child directory. The loop at <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L320">pkg/plugins/approve/approvers/owners.go:320</a></code> checks every distinct child set and keeps the directory on the first uncovered set. Prioritize a test where only one of two child files is covered.
+</li></ul>
+<h3>Deployment impact</h3>
+<ul>
+<li>After upgrade, repositories using OWNERS filters may need another approval when a PR changes both a matching parent file and a child file outside that approver’s scope. The correction applies automatically. The PR has no release note, and the guide still describes descendant approval as unrestricted at <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/site/content/en/docs/components/plugins/approve/approvers/_index.md#L96">site/content/en/docs/components/plugins/approve/approvers/_index.md:96</a></code>. Clarify that wording in a follow-up.
+</li>
+<li>The full diff changes the approve package and its tests. It preserves exported signatures and requires no config or CRD migration. External Go callers that reuse an <code>Owners</code> value across changes to its input files or repository data should create a new instance for each evaluation because <code>GetOwnersSet</code> now caches its first result. Prow already constructs it per evaluation at <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approve.go#L427">pkg/plugins/approve/approve.go:427</a></code>.
+</li></ul>
 <h2>Verdict</h2>
-<p>Approve — the new pruning predicate is sound and closes the reported self-approval hole; the remaining items are test hardening and small cleanups.</p>
-<p><code>removeSubdirs</code> now drops a subdirectory only if, for every changed file in it, some changed file of the closest retained ancestor has an approver set that is a subset of the subdirectory file's approver set. Since <code>UnapprovedFiles</code> marks an OWNERS file unapproved if any file mapped to it is unapproved, the witness parent file must have been approved by someone in its approver set, and that someone is also an approver of the subdirectory file, so the subdirectory file is approved too. With a <code>SimpleConfig</code> OWNERS (no filters) a subdirectory file's union of ancestor layers is a superset of any parent file's, so pruning is unchanged. With a <code>FullConfig</code> root (<code>filters:</code>), a filter can add an approver for a root file that does not match subdirectory paths, which is exactly the bypass being fixed. The check fails closed on missing or misaligned information.</p>
+<p>Approve. The PR fixes the reported approval bug for valid GitHub logins.</p>
+<p>The previous implementation dropped a child directory whenever a required ancestor covered the same directory tree. The new check requires every child file to have a parent file whose approvers can all approve that child file. The remaining deduplication issue requires a malformed entry already present in OWNERS and collaborator filtering to be skipped or to fail. It can be fixed in a follow-up.</p>
 <h2>What this PR does</h2>
 <ul>
-<li>Records the changed PR files per owning OWNERS directory in <code>GetOwnersSet</code> and passes that map to <code>removeSubdirs</code>.
+<li>Groups changed files by the OWNERS entry responsible for their approval.
 </li>
-<li>Replaces the unconditional "delete any subdirectory that has an ancestor in the set" with a coverage check (<code>Approvers(parentFile) ⊆ Approvers(subdirFile)</code>) that keeps the subdirectory when a filter-scoped approver could not approve it.
+<li>Checks each child file against files owned by the closest retained ancestor. A filter that grants approval for one parent file can therefore leave a child directory requiring separate approval.
 </li>
-<li>Keeps a subdirectory when no files were recorded for it or its ancestor (defensive; production always populates both together).
+<li>Keeps the child directory when either directory has no recorded files.
 </li>
-<li>Memoizes <code>GetOwnersSet</code> in a shared <code>*ownersSetCache</code> (<code>sync.Once</code>), returning a clone per call, because evaluation now performs extra <code>Approvers</code> lookups.
-</li>
-<li>Adds tests for the filter bypass, unanchored filters, closest-retained-parent selection, missing <code>dirFiles</code>, and cache mutation isolation.
+<li>Computes the required OWNERS set once per PR evaluation and returns a fresh copy to each caller.
 </li></ul>
 <h2>Findings</h2>
-<h3><span class="tag c-amber">should-fix</span>Filter semantics are pinned only through the <code>FakeRepo</code> shortcut</h3>
+<h3><span class="tag c-amber">should-fix</span>Distinct approver sets can share a deduplication key</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L342-L345">pkg/plugins/approve/approvers/owners_test.go:342-345</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L297-L304">pkg/plugins/approve/approvers/owners.go:297-304</a></code>
 </li>
-<li>concern: The new cases encode filter effect as a per-file approver key in <code>FakeRepo</code>, which assumes exactly the property under test: that <code>repoowners</code> can give a parent file a filter approver that a subdirectory file does not get. The real behavior comes from <code>entriesForFile</code> matching regexes against the path relative to each OWNERS directory, and from a root <code>filters:</code> file being a <code>FullConfig</code> (which cannot also carry top-level <code>approvers:</code>). A regression there would silently reintroduce over-approval while all these tests stay green. I verified the real parse by hand (root <code>filters: {&quot;.*&quot;: kueue-approvers, &quot;^Makefile$&quot;: release-team}</code> plus <code>cmd/OWNERS</code> yields <code>Approvers(Makefile)={kueue,release}</code> and <code>Approvers(cmd/main.go)={kueue,cmd}</code>), but no checked-in test exercises it. Add one fixture built from real OWNERS content (or at least a <code>repoowners</code> test asserting the subset direction) for this security-sensitive fix.
+<li>concern: The loader can return configured strings without validating them against GitHub logins (<code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/github/types.go#L166">pkg/github/types.go:166</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/repoowners/repoowners.go#L320-L339">pkg/repoowners/repoowners.go:320-339</a></code>). If a malformed entry makes two distinct child sets share a key, the later set is skipped and the directory can be removed while one of its files still needs approval. In a follow-up, use an unambiguous encoding or compare the sets for equality before discarding one.
 </li>
-<li>excerpt:<pre><code>for file, approvers := range test.filterApprovers {
-    fr.approversMap[file] = fr.Approvers(file).Union(setToLowerMulti(approvers))
+<li>excerpt:<pre><code>key := strings.Join(sets.List(approvers), &quot;,&quot;)
+if seen.Has(key) {
+    continue
 }</code></pre>
 </li></ul>
-<h3><span class="tag c-gray">nit</span>Legacy <code>TestRemoveSubdirs</code> cases prune only because <code>∅ ⊆ ∅</code></h3>
+<h3><span class="tag c-amber">should-fix</span>Cover a child directory with two different approval requirements</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L759-L790">pkg/plugins/approve/approvers/owners_test.go:759-790</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L809-L850">pkg/plugins/approve/approvers/owners_test.go:809-850</a></code>
 </li>
-<li>concern: These cases provide <code>dirFiles</code> but no <code>fileApprovers</code>, so every <code>Approvers(file)</code> is empty and <code>coveredBy</code> succeeds vacuously. They still validate the walk, but they do not exercise the claim that pruning is preserved when approvers are inherited. Give at least one no-filter nested case realistic approvers (subdirectory set ⊇ parent set) so that guarantee is asserted rather than accidental. Real files always have a non-empty approver set here, since <code>FindApproverOwnersForFile</code> only returns a directory with a non-empty matching entry.
+<li>concern: The filter-aware cases exercise multiple parent files, but each child directory contains a single file. Add a case with two files in the same child directory for which the parent covers only one, and assert that the child directory stays required.
 </li>
-<li>excerpt:<pre><code>{
-    testName:    &quot;Root and One Level Below PR&quot;,
-    directories: sets.New[string](&quot;&quot;, &quot;a/&quot;),
-    dirFiles:    map[string][]string{&quot;&quot;: {&quot;README.md&quot;}, &quot;a/&quot;: {&quot;a/test.go&quot;}},
-    expected:    sets.New[string](&quot;&quot;),
-},</code></pre>
+<li>excerpt:<pre><code>testName:    &quot;Subdir removed when approvers of another parent file cover it&quot;,
+directories: sets.New[string](&quot;&quot;, &quot;a&quot;),
+dirFiles:    map[string][]string{&quot;&quot;: {&quot;Makefile&quot;, &quot;README.md&quot;}, &quot;a&quot;: {&quot;a/test.go&quot;}},</code></pre>
 </li></ul>
-<h3><span class="tag c-gray">nit</span><code>o.filenames = newFilenames</code> is dead under a value receiver</h3>
+<h3><span class="tag c-gray">nit</span>Qualify the guide’s claim about descendant approval</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L232-L250">pkg/plugins/approve/approvers/owners.go:232-250</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/site/content/en/docs/components/plugins/approve/approvers/_index.md#L94-L96">site/content/en/docs/components/plugins/approve/approvers/_index.md:94-96</a></code>
 </li>
-<li>concern: <code>computeOwnersSet</code> (and <code>GetOwnersSet</code>) use value receivers, so the "purge the file from our filenames list" assignment never reaches <code>UnapprovedFiles</code>, which reads <code>ap.owners.filenames</code>. This is pre-existing, but the PR moved the body into a named helper where the discarded assignment now looks deliberate. If the intent is to keep <code>auto_approve_unowned_subfolders</code> files out of the approval check, that does not happen for a PR that also changes another file owned by the same OWNERS file; otherwise delete the assignment and the stale comment. Not required for this fix.
+<li>concern: The guide promises that every listed approver can approve every descendant. Clarify that an approver listed only in a filter can approve files matching that filter.
 </li>
-<li>excerpt:<pre><code>    }
-    o.filenames = newFilenames
-    o.removeSubdirs(owners, dirFiles)
-    return owners
-}</code></pre>
-</li></ul>
-<h3><span class="tag c-gray">nit</span><code>GetOwnersSet</code> clones the memoized set on every call</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L221-L230">pkg/plugins/approve/approvers/owners.go:221-230</a></code>
-</li>
-<li>concern: All in-repo callers only read the result, so the defensive <code>Clone()</code> adds an O(n) copy to each of the many calls the memoization is meant to make cheap. Either return the memoized set with a comment that it is read-only, or keep the clone and note that the per-call allocation is intentional. Low impact either way.
-</li>
-<li>excerpt:<pre><code>o.ownersSet.once.Do(func() {
-    o.ownersSet.set = o.computeOwnersSet()
-})
-// Callers may modify the returned set, so they get a copy of the memoized one.
-return o.ownersSet.set.Clone()</code></pre>
-</li></ul>
-<h3><span class="tag c-blue">question</span>Release note for stricter filter-scoped approvals?</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/site/content/en/docs/components/plugins/approve/approvers/_index.md#L14-L21">site/content/en/docs/components/plugins/approve/approvers/_index.md:14-21</a></code>
-</li>
-<li>concern: The docs only say subdirectories inherit the parent's approvers and never describe <code>filters:</code>; operators whose root OWNERS is a <code>FullConfig</code> with a narrow filter will start seeing an extra required OWNERS file on PRs that previously self-approved. That is the point of the fix, but it is an observable behavior change worth calling out in a release note or a docs sentence.
-</li>
-<li>excerpt:<pre><code>* Approval is done on a per directory basis and subdirectories inherit their parents directory&#x27;s approvers</code></pre>
+<li>excerpt:<pre><code>First, it is important to understand that ALL approvers in an OWNERS file can approve any file in that directory AND its subdirectories.</code></pre>
 </li></ul>
 <h2>Checked</h2>
 <ul>
-<li>Invariant against <code>UnapprovedFiles</code>: an OWNERS file is approved only when every changed file mapped to it has a non-empty <code>Approvers(file)</code> ∩ current approvers. Dropping a subdirectory keyed by dir D against parent P requires each D file to be approved by all approvers of some P file; that P file must itself be approved by one of them, so the D file is approved. The direction of the subset check is correct.
+<li><code>UnapprovedFiles</code> checks each changed file mapped to a retained OWNERS entry. Approval of the parent therefore implies approval of each child file that passes the subset check. See <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L320-L325">pkg/plugins/approve/approvers/owners.go:320-325</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L548-L556">pkg/plugins/approve/approvers/owners.go:548-556</a></code>.
 </li>
-<li>Real <code>repoowners</code> behavior: with a root <code>FullConfig</code> (<code>.*</code> → kueue-approvers, <code>^Makefile$</code> → release-team) and <code>cmd/OWNERS</code> → cmd-approver, <code>Approvers(&quot;Makefile&quot;)={kueue,release}</code> and <code>Approvers(&quot;cmd/main.go&quot;)={kueue,cmd}</code>; coverage fails and <code>cmd</code> is kept. A root <code>README.md</code> under <code>.*</code> covers it, which is sound because the root OWNERS entry is only approved when every root file is.
+<li>The directory walk compares against the closest retained ancestor and stops at a <code>no_parent_owners</code> boundary. The resolver stops at that boundary only after finding entries, so pruning is conservative here. A lookup with no matching entry can fall back to the root with an empty approver set. See <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L328-L339">pkg/plugins/approve/approvers/owners.go:328-339</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/repoowners/repoowners.go#L828">pkg/repoowners/repoowners.go:828</a>,888</code>.
 </li>
-<li>No-filter behavior: <code>SimpleConfig</code> layers are added for every ancestor directory for both files, so the subdirectory file's union is a superset of any parent file's; pruning is unchanged.
+<li>The copy on return preserves the exported method’s behavior. A test mutates its result and checks that the next call still returns the original contents. See <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L228">pkg/plugins/approve/approvers/owners.go:228</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L352-L355">pkg/plugins/approve/approvers/owners_test.go:352-355</a></code>.
 </li>
-<li><code>no_parent_owners</code>: the upward walk stops before crossing a cut point, matching <code>entriesForFile</code>, so a subdirectory is not compared with (or approved by) an ancestor outside its inheritance chain.
+<li>The assignment to <code>o.filenames</code> affects only the value receiver. It predates this PR and can be addressed separately. See <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L249">pkg/plugins/approve/approvers/owners.go:249</a></code>.
 </li>
-<li>Iteration order: <code>sets.List</code> sorts a directory before its descendants; comparing a subdirectory with a grandparent after its closest parent was removed is still sound because the grandparent witness alone implies coverage.
+<li>Existing resolver tests exercise matching and nonmatching file-specific approvers. The approval tests use a fake repository, so a fixture connecting the real parser to the approval decision would add integration coverage. See <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/repoowners/repoowners_test.go#L1004-L1017">pkg/repoowners/repoowners_test.go:1004-1017</a></code>.
 </li>
-<li>Empty approver sets do not create a bypass: an unapprovable file (e.g. a <code>FullConfig</code> filter miss) makes its OWNERS file permanently unapproved, so a vacuous <code>∅ ⊆ ∅</code> result only affects an already-unapprovable PR.
-</li>
-<li>Auto-approve handling: files skipped by <code>IsAutoApproveUnownedSubfolders</code> are omitted from both <code>owners</code> and <code>dirFiles</code> together, so no dangling directory keys are produced.
-</li>
-<li>Memoization: the cache is a shared <code>*ownersSetCache</code> held by value copies, guarded by <code>sync.Once</code>, and the only production constructor is <code>NewOwners</code>; the returned clone keeps callers from mutating it.
-</li>
-<li><code>go test -race ./pkg/plugins/approve/approvers/...</code>, <code>go test ./pkg/plugins/approve/...</code>, <code>go vet</code>, <code>gofmt -l</code>, and <code>git diff --check</code> pass; PR CI (unit, race, lint, integration) is green on this head.
+<li>Static review covered the three PR commits through <code>95813493a</code>. GitHub reported successful unit, race, lint, and integration checks on that SHA. The Go suites were not rerun locally during validation.
 </li></ul>
 <h2>Open questions</h2>
 <ul>
-<li>Should the fake-repo filter modeling be backed by a real-OWNERS fixture before merge, given this fixes an approval bypass?
+<li>After the two-file child case is covered, would a follow-up fixture that loads real OWNERS files and checks the final approval decision be useful?
+</li></ul>
+<h2>Followups</h2>
+<p>Four accepted (two implementation handoffs and two probes). The documentation change was skipped.</p>
+<h3>Compare approver sets by membership</h3>
+<ul>
+<li>Category: deferred-review
 </li>
-<li>Do we want a release note or docs sentence for repos whose root OWNERS uses <code>filters:</code>?
+<li>Necessity: should
+</li>
+<li>Mode: deliver
+</li>
+<li>Where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L299">pkg/plugins/approve/approvers/owners.go:299</a></code>
+<pre><code>Work on main in kubernetes-sigs/prow after PR #1139, “approve: do not let
+filter-scoped approvers approve subdirectories” (merge commit
+2682b4527063f21905326251b431dedea4301e70).
+
+In removeSubdirs, replace comma-joined set identity with exact membership
+comparison or an unambiguous encoding. Deduplicate equal sets regardless
+of iteration order and retain every set with different members, including
+strings accepted by the OWNERS loader. Verify these properties and run the
+approvers package tests. Limit the change to deduplication and its coverage.</code></pre>
+</li></ul>
+<h3>Check two changed files in one child directory</h3>
+<ul>
+<li>Category: tests
+</li>
+<li>Necessity: should
+</li>
+<li>Mode: probe
+</li>
+<li>Where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners_test.go#L742">pkg/plugins/approve/approvers/owners_test.go:742</a></code>
+<pre><code>Work on main in kubernetes-sigs/prow after PR #1139, “approve: do not let
+filter-scoped approvers approve subdirectories” (merge commit
+2682b4527063f21905326251b431dedea4301e70).
+
+Add temporary cases to TestRemoveSubdirs with two files in one child
+directory. Expect the child to stay required when the parent covers only
+one file, in either file order. Expect it to be pruned when both are covered.
+Run the cases and check any mismatch against the per-file coverage rule.
+Delete the temporary tests. Report expected and observed results for any
+confirmed bug and keep only its minimal fix. If the rule holds, leave no diff.</code></pre>
+</li></ul>
+<h3>Remove the discarded filename slice</h3>
+<ul>
+<li>Category: cleanup
+</li>
+<li>Necessity: could
+</li>
+<li>Mode: deliver
+</li>
+<li>Where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/owners.go#L232">pkg/plugins/approve/approvers/owners.go:232</a></code>
+<pre><code>Work on main in kubernetes-sigs/prow after PR #1139, “approve: do not let
+filter-scoped approvers approve subdirectories” (merge commit
+2682b4527063f21905326251b431dedea4301e70).
+
+In computeOwnersSet, remove the newFilenames declaration, append, and
+assignment to the value receiver. Update the loop comment to describe how
+it skips files when collecting owners and dirFiles. Preserve the existing
+skip condition and approval decisions. Run the approvers package tests.</code></pre>
+</li></ul>
+<h3>Check approval using parsed OWNERS files</h3>
+<ul>
+<li>Category: tests
+</li>
+<li>Necessity: could
+</li>
+<li>Mode: probe
+</li>
+<li>Where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/95813493aaaa5f4f74878e79f1e01f6966e59d06/pkg/plugins/approve/approvers/approvers_test.go#L420">pkg/plugins/approve/approvers/approvers_test.go:420</a></code>
+<pre><code>Work on main in kubernetes-sigs/prow after PR #1139, “approve: do not let
+filter-scoped approvers approve subdirectories” (merge commit
+2682b4527063f21905326251b431dedea4301e70).
+
+Use a temporary local fixture to load real parent and child OWNERS files
+through pkg/repoowners and pass the result to the approve package. Use a
+parent filter that matches the changed parent file and a different approver
+for the changed child file. Check that the parent approval leaves the child
+outstanding and that adding the child approval completes file approval.
+Run the checks and distinguish fixture mistakes from implementation bugs.
+Delete the fixture and temporary tests. Report any confirmed mismatch with
+its expected and observed results and keep only its minimal fix. If the
+components agree, leave no diff.</code></pre>
 </li></ul>
 </main></body></html>

@@ -31,159 +31,191 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>secretutil: censor the values inside JSON and INI secrets</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1028">kubernetes-sigs/prow#1028</a> · base <code>main</code> · head_sha <code>83a46404ed6a</code> · reviewed_at <code>2026-11-16T23:38:54Z</code></div>
-<div class="badges"><span class="badge c-red">verdict: request-changes</span><span class="badge c-red">gate: do-not-merge</span></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1028">kubernetes-sigs/prow#1028</a> · base <code>main</code> · head_sha <code>64dfcfc066db</code> · reviewed_at <code>2026-12-27T00:45:38Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
 <details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1028
 title: &quot;secretutil: censor the values inside JSON and INI secrets&quot;
-head_sha: 83a46404ed6ae541d7825d8b4f9191400c475ff3
+head_sha: 64dfcfc066db22c2825005f7e4a82d905e2db809
 base: main
-reviewed_at: 2026-11-16T23:38:54Z
+reviewed_at: 2026-12-27T00:45:38Z
 verdict: request-changes
-gate:
-  decision: do-not-merge
-  gated_at: 2026-10-28T01:15:07Z
-  gated_head_sha: 365526a1b1483fb958bbcb2e74d9541c084ca79c
-  reviewed_head_sha: 365526a1b1483fb958bbcb2e74d9541c084ca79c
 refresh_log:
   - at: 2026-11-16T23:38:54Z
     old_sha: 365526a1b1483fb958bbcb2e74d9541c084ca79c
     new_sha: 83a46404ed6ae541d7825d8b4f9191400c475ff3
-    summary: Content-identical re-commit (same parent and tree; only &quot;Fixes #939&quot; dropped from the message). No code change, no review activity; all findings stand.</code></pre></details>
-<h2>Gate</h2>
-<p>Do not merge: both previously confirmed blocking defects remain unchanged.</p>
-<p>PR #1028 is open at <code>83a46404ed6ae541d7825d8b4f9191400c475ff3</code>, reached by a force-push on 2026-10-29 that re-committed the identical tree: same parent <code>6c4d88e3b73e434d7acc03395ec337fa2b3f1fad</code>, byte-identical content (<code>git diff</code> empty), author date unchanged, and only the commit trailer changed (<code>Fixes #939</code> removed, which cleared the bot's <code>do-not-merge/invalid-commit-message</code> label). The gate below ran at <code>365526a1b1483fb958bbcb2e74d9541c084ca79c</code>; the identical tree means both blockers and all recommendations apply verbatim at the new head. Re-reading the current head confirms that extracted prefixes can suppress full-secret matches and opaque double-padded base64 credentials can register <code>=</code> for global censorship. Paginated GitHub review, inline-comment, issue-comment, and timeline reads found no substantive reviewer feedback or discussion changing those conclusions. Fix both blockers and add regression coverage before reconsidering merge; retain the original review verdict and treat the remaining suggestions as nonblocking.</p>
-<h3>Findings disposition</h3>
-<ul>
-<li><strong>Not addressed; blocks merge — REVIEW.md, preserve longer matches</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L145-L149">pkg/secretutil/censor.go:145-149</a></code>, <code>177-179</code>): extracted values still precede subsequent original secrets, JSON map traversal still supplies arbitrary registration order, and the unchanged replacer uses ordered non-overlapping matches. The demonstrated <code>abcdefghi</code> to <code>XXXdefghi</code> credential leak remains possible.
-</li>
-<li><strong>Not addressed; blocks merge — REVIEW.md, padded-token detection</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L196">pkg/secretutil/censor.go:196</a></code>, <code>201-208</code>): any line containing <code>=</code> still passes INI detection. A token such as <code>YWJjZA==</code> still yields the extracted value <code>=</code>, which is registered under the unchanged zero minimum, altering unrelated log and artifact content.
-</li>
-<li><strong>Not addressed; nonblocking recommendation — REVIEW.md, complete JSON validation</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L162-L165">pkg/secretutil/censor.go:162-165</a></code>): Decoder.More() remains the trailing-input check. Replace it with complete-document validation and cover extra closing delimiters; this does not independently drive the gate verdict.
-</li>
-<li><strong>Not addressed; nonblocking recommendation — REVIEW.md, successful JSON without strings</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L146-L149">pkg/secretutil/censor.go:146-149</a></code>, <code>167</code>): a successful parse with no strings still returns nil and falls through to INI. Distinguish recognition from extraction results; this does not independently drive the gate verdict.
-</li>
-<li><strong>Not addressed; nonblocking recommendation — REVIEW.md, extraction documentation</strong> (<code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L94-L104">pkg/secretutil/censor.go:94-104</a></code>): Refresh's public comment still only describes refreshing secrets, and the PR still changes only implementation and tests. Document automatic extraction, its relationship to IniFilenames, and the minimum-length tradeoff.
-</li></ul>
-<h3>Independent merge risk</h3>
-<ul>
-<li><strong>API and configuration:</strong> the full PR diff adds private helpers and changes Refresh behavior; no exported signature, schema, flag, environment variable, or default-value declaration changes. No coordinated rollout, permissions change, or migration requirement was found. No additional compatibility-specific repository skill applies; this pass examined the code directly and incorporates the prior deployment review.
-</li>
-<li><strong>Behavior and blast radius:</strong> automatic extraction is unconditional for callers of ReloadingCensorer.Refresh/RefreshBytes, including the component secret agent, log formatter, and sidecar artifact censorship. Existing deployments using compatible structured secret content receive broader redaction without opting in; ordinary strings stored alongside credentials may be censored, and short patterns can alter serialized log metadata. The zero default minimum makes padded-token misclassification particularly disruptive. There is no new opt-in or operator-facing release note in the two-file PR diff.
-</li>
-<li><strong>Recovery:</strong> reverting restores previous behavior but cannot reconstruct redacted uploaded artifacts and also restores the earlier gap in field-level protection. Raising minimum_secret_length trades reduced incidental masking for leaving short credentials unprotected, so it does not substitute for fixing the blockers.
-</li></ul>
-<h3>Gating list</h3>
-<ol>
-<li>Fix precedence so extracted prefixes cannot expose longer secrets — <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L145-L149">pkg/secretutil/censor.go:145-149</a></code>; source: REVIEW.md blocking finding, confirmed by Code Quality and local probes.
-</li>
-<li>Preserve opaque padded credentials instead of registering padding as INI values — <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L196">pkg/secretutil/censor.go:196</a></code>; source: REVIEW.md blocking finding, independently confirmed by Code Quality and Deployment Risk.
-</li></ol>
+    summary: Content-identical re-commit (same parent and tree; only &quot;Fixes #939&quot; dropped from the message). No code change, no review activity; all findings stand.
+  - at: 2026-12-27T00:45:38Z
+    old_sha: 83a46404ed6ae541d7825d8b4f9191400c475ff3
+    new_sha: 64dfcfc066db22c2825005f7e4a82d905e2db809
+    summary: Full re-review after the force-pushed rewrite. Extraction is now gated by sensitive-key heuristics; the base64-padding blocker and JSON fall-through are fixed, the ordering blocker persists, and new over/under-censoring edges are recorded.</code></pre></details>
 <h2>Verdict</h2>
-<p>Request changes: prevent partial credential exposure and unintended redaction before merging.</p>
-<p>The shared implementation is a sensible place to fix field-level censorship, but two reproduced defects require changes: overlapping extracted patterns can expose credential suffixes, and padded base64 tokens can cause unrelated output to be redacted. Code Quality and Deployment Risk independently identified the latter; Code Quality and Maintainability also agreed that JSON validation needs clarification. Maintenance burden and deployment risk are both medium: no configuration migration or new permissions are required, but broader extraction immediately affects component logs and uploaded artifacts, including ordinary configuration values stored alongside credentials.</p>
+<p>Request changes: the rewrite fixes the base64-padding blocker, but the longer-secret ordering leak still reproduces and the new sensitive-key gate leaves the core #939 case open.</p>
+<p>The force-pushed head replaces extract-all semantics with key-filtered extraction. That fixes the two most disruptive over-censoring reports (base64 <code>=</code> padding and GCP metadata), and the sidecar tests that failed on the previous revision now pass. But the prior blocking ordering defect is unchanged and is now nondeterministic because JSON map iteration feeds registration order. More fundamentally, the new gate only protects values whose key contains one of eight substrings, so a secret stored under an ordinary key still leaks when printed alone — the exact scenario #939 asked to fix, and the test suite now codifies that leak. URL-valued credentials, single-line INI secrets, top-level arrays, multi-line values, and short values each add a distinct over- or under-censoring edge. The design needs another pass before merge.</p>
 <h2>What this PR does</h2>
 <ul>
-<li>Extracts string values recursively from JSON objects and arrays.
+<li>Expands JSON objects/arrays and INI documents inside <code>Refresh</code>, registering values stored under keys matching <code>secret</code>, <code>token</code>, <code>pass</code>, <code>pwd</code>, <code>key</code>, <code>auth</code>, <code>cred</code>, or <code>private</code>.
 </li>
-<li>Extracts values from payloads whose lines resemble INI syntax.
+<li>Skips empty and http(s) URL values, requires INI input to have a section header or at least two keys, and always keeps the whole secret registered.
 </li>
-<li>Registers extracted values alongside complete secrets in the shared reloading censor, covering sidecar and in-process callers.
+<li>Applies the existing trim, base64, minimum-length, and <code>true</code>/<code>false</code> handling to extracted values, covering sidecar and in-process censoring.
 </li>
-<li>Applies existing trimming, base64 encoding, minimum-length, and boolean handling to extracted values.
+<li>Rewrites <code>TestReloadingCensorerStructuredSecrets</code> for the new contract, including dockerconfigjson, GCP service account, and base64-token cases.
 </li>
-<li>Adds public-behavior tests for JSON and INI field censorship and whole-blob fallback.
-</li></ul>
-<p>Since previous review:</p>
-<ul>
-<li><code>365526a1b1</code> → <code>83a46404ed</code> (force-push 2026-10-29T17:41:33Z): same tree, same parent, no code changes at all.
-</li>
-<li>Commit message edited to drop <code>Fixes #939</code>; <code>kubernetes-prow[bot]</code> removed <code>do-not-merge/invalid-commit-message</code> seconds later.
-</li>
-<li>No new issue comments, inline review comments, or reviews since <code>2026-10-28T01:09:48Z</code>; all comments in the thread predate the review.
+<li>Re-reviewed at <code>64dfcfc066db</code> after the force-push; this replaces the extract-all implementation reviewed at <code>83a46404ed6a</code>.
 </li></ul>
 <h2>Findings</h2>
-<h3><span class="tag c-red">blocking</span>Preserve longer secret matches when adding extracted values</h3>
+<h3><span class="tag c-red">blocking</span>Extracted values still suppress longer secret matches</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L145-L149">pkg/secretutil/censor.go:145-149</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L144-L153">pkg/secretutil/censor.go:144-153</a></code> (registration at <code>104-132</code>, map iteration at <code>208-211</code>)
 </li>
-<li>concern: CONFIRMED by code inspection and temporary probes: extracted values precede subsequent original secrets, and the replacer prioritizes registration order; Refresh with <code>{&quot;password&quot;:&quot;abc&quot;}</code> followed by <code>abcdefghi</code> produces <code>XXXdefghi</code>, exposing a previously protected suffix (P1). Overlapping values within a single JSON object are also registered in map iteration order: <code>secret-extra</code> can become <code>XXXXXX-extra</code>. Ensure shorter patterns cannot suppress complete matches, including original, extracted, and encoded patterns, and add regression coverage; Code Quality identified this blocker.
+<li>concern: Confirmed by public-API probes, and unchanged from the previous review's first blocker. <code>Refresh({&quot;password&quot;:&quot;abc&quot;}, &quot;abcdefghi&quot;)</code> censors <code>abcdefghi</code> to <code>XXXdefghi</code>, exposing the suffix of a previously protected secret, because <code>bytereplacer</code> uses registration order rather than longest match. Within one JSON object the result is nondeterministic: with <code>{&quot;password&quot;:&quot;abc&quot;,&quot;secret&quot;:&quot;abcdefghi&quot;}</code>, 5 of 6 probe runs produced <code>XXXdefghi</code>. Register longer values before their substrings (or sort expanded values by descending length) and add regression coverage for both cross-secret and intra-object overlaps.
 </li>
-<li>excerpt:<pre><code>expanded = append(expanded, secret)
-if values := jsonStringValues(secret); values != nil {
-    expanded = append(expanded, values...)
-} else {
-    expanded = append(expanded, iniValues(secret)...)</code></pre>
+<li>excerpt:<pre><code>for _, secret := range secrets {
+	expanded = append(expanded, secret)
+	if values, ok := jsonSensitiveValues(secret); ok {
+		expanded = append(expanded, values...)
+	} else {
+		expanded = append(expanded, iniSensitiveValues(secret)...)
+	}
+}</code></pre>
 </li></ul>
-<h3><span class="tag c-red">blocking</span>Avoid interpreting base64 padding as an INI value</h3>
+<h3><span class="tag c-red">blocking</span>The sensitive-key gate leaves the #939 leak open for arbitrary keys</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L194-L196">pkg/secretutil/censor.go:194-196</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L157-L171">pkg/secretutil/censor.go:157-171</a></code>, <code>208-214</code>, <code>247</code>; test at <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor_test.go#L246-L249">pkg/secretutil/censor_test.go:246-249</a></code>
 </li>
-<li>concern: CONFIRMED: Contains("=") classifies an opaque token such as <code>YWJjZA==</code> as INI, whose parsed value is <code>=</code>; the default minimum length of zero then makes unrelated <code>result=ok</code> become <code>resultXok</code> in component logs and sidecar artifacts (P2). Code Quality and Deployment Risk independently reproduced this regression. Tighten detection to preserve opaque padded credentials and add a regression test; raising minimum_secret_length is not a general fix because it also leaves genuinely short credentials unprotected.
+<li>concern: Issue #939 asks for generic extraction and explicitly says "No need to hardcode key names", but the implementation only extracts values whose key contains one of eight substrings. A secret such as <code>{&quot;a&quot;:&quot;s3cretvalue&quot;}</code> (or keys like <code>config</code>, <code>data</code>, <code>webhook</code>, <code>foo</code>) still leaks when a job prints the value alone, and the test at <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/censor_test.go#L246-L249">censor_test.go:246-249</a></code> codifies that leak by expecting <code>s3cretvalue</code> to stay visible. The PR therefore fixes #939 only for keys that happen to match. Extract all string values and address over-censoring separately (for example, a minimum length for extracted values), or get explicit maintainer agreement that the heuristic is the intended contract and narrow the issue.
 </li>
-<li>excerpt:<pre><code>case line == &quot;&quot;, strings.HasPrefix(line, &quot;#&quot;), strings.HasPrefix(line, &quot;;&quot;):
-case strings.HasPrefix(line, &quot;[&quot;) &amp;&amp; strings.HasSuffix(line, &quot;]&quot;):
-case strings.Contains(line, &quot;=&quot;):</code></pre>
+<li>excerpt:<pre><code>var sensitiveKeyParts = []string{&quot;secret&quot;, &quot;token&quot;, &quot;pass&quot;, &quot;pwd&quot;, &quot;key&quot;, &quot;auth&quot;, &quot;cred&quot;, &quot;private&quot;}
+
+func sensitiveKey(key string) bool {
+	key = strings.ToLower(key)
+	for _, part := range sensitiveKeyParts {
+		if strings.Contains(key, part) {
+		return true
+		}
+	}
+	return false
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>URL-valued secrets are excluded from extraction</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L173-L178">pkg/secretutil/censor.go:173-178</a></code>
+</li>
+<li>concern: <code>sensitiveValue</code> drops every http(s) value so GCP <code>token_uri</code>/<code>auth_uri</code> stay readable, but URL-shaped credentials are common. Probes show <code>{&quot;token&quot;:&quot;https://hooks.slack.com/services/T000/B000/XXXX&quot;}</code> and <code>{&quot;password&quot;:&quot;https://user:pass@example.com&quot;}</code> leak the URL when it is printed alone. Narrow the exclusion to known metadata fields (for example <code>*_uri</code>) or to URLs without userinfo or credential-like query/path components, and add a regression case.
+</li>
+<li>excerpt:<pre><code>func sensitiveValue(value string) bool {
+	value = strings.TrimSpace(value)
+	return value != &quot;&quot; &amp;&amp; !strings.HasPrefix(value, &quot;https://&quot;) &amp;&amp; !strings.HasPrefix(value, &quot;http://&quot;)
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Multi-line secret values leak line by line</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L198-L203">pkg/secretutil/censor.go:198-203</a></code>; test at <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor_test.go#L258-L261">pkg/secretutil/censor_test.go:258-261</a></code>
+</li>
+<li>concern: Only the whole decoded string is registered, so a job that prints one line of a multi-line secret leaks it. The GCP test defines a <code>private_key</code> whose body contains <code>MIIEv</code> and explicitly expects <code>MIIEv</code> to remain visible; a probe confirms the bare line is uncensored while the full decoded PEM is masked. Register non-empty lines of extracted values (at least for PEM-like material) and change the test to assert that key material is censored.
+</li>
+<li>excerpt:<pre><code>case string:
+	if sensitive &amp;&amp; sensitiveValue(typed) {
+		values = append(values, typed)
+	}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Single-line INI/env secrets are no longer expanded</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L218-L238">pkg/secretutil/censor.go:218-238</a></code>
+</li>
+<li>concern: The new shape check requires a section header or at least two keys, so a one-line secret such as <code>aws_secret_access_key = wJalrXUtnFEMI/K7MDENG</code> is not extracted and the bare value leaks (probe). The previous revision handled it. Reject base64 padding more narrowly (for example, when the text after <code>=</code> is only padding, or the whole line is valid base64) instead of dropping every single-line <code>key = value</code> secret, and add a one-line sensitive-key case.
+</li>
+<li>excerpt:<pre><code>if keys == 0 || (sections == 0 &amp;&amp; keys &lt; 2) {
+	return nil
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Substring key matching over-censors ordinary fields</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L157-L170">pkg/secretutil/censor.go:157-170</a></code>
+</li>
+<li>concern: <code>strings.Contains</code> matches common words. Probes show <code>{&quot;author&quot;:&quot;Ernest Hemingway&quot;}</code>, <code>{&quot;monkey&quot;:&quot;business&quot;}</code>, and <code>{&quot;compass&quot;:&quot;north&quot;}</code> censor those ordinary values, and the GCP test itself expects the <code>private_key_id</code> identifier <code>abc123def456</code> to be masked despite its "identifiers ... are not" name. pavan3401 also reports <code>auth_type=basic</code> and <code>key_algorithm=rsa</code> redacting unrelated log text. Use token-boundary or exact-ish matching (split keys on <code>_</code>/<code>-</code> and case transitions) and add false-positive cases; this is the same over-censoring class the rewrite set out to fix.
+</li>
+<li>excerpt:<pre><code>for _, part := range sensitiveKeyParts {
+	if strings.Contains(key, part) {
+		return true
+	}
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Short extracted values over-censor at the default minimum length</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L120-L128">pkg/secretutil/censor.go:120-128</a></code>, <code>144-153</code>
+</li>
+<li>concern: Extracted values pass through <code>minimum_secret_length</code>, which defaults to 0, so <code>{&quot;key&quot;:&quot;a&quot;}</code> registers <code>a</code> and turns every <code>a</code> in logs and artifacts into <code>X</code>, and <code>{&quot;token&quot;:&quot;abc&quot;}</code> masks every <code>abc</code> (probes). The key filter does not prevent this. Consider a separate minimum length for extracted values (pavan3401 suggested 8) or skip values too short to be meaningful credentials, and document the tradeoff.
+</li>
+<li>excerpt:<pre><code>if len(secret) &lt; c.minimumSecretLength {
+	// Skip secrets that are shorter than the minimum length
+	continue
+}</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Top-level JSON arrays are not extracted</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L181-L215">pkg/secretutil/censor.go:181-215</a></code>
+</li>
+<li>concern: The doc says "JSON object or array", but <code>walk(parsed, false)</code> means a top-level array starts with sensitivity false and its string items inherit it: <code>[&quot;AKIAEXAMPLE&quot;,&quot;wJalrXUtnFEMI&quot;]</code> yields no extracted values (probe). Arrays only work when nested under a sensitive key. Start top-level arrays as sensitive (or walk with <code>true</code> when the document itself is an array) and add a case.
+</li>
+<li>excerpt:<pre><code>walk(parsed, false)
+return values, true</code></pre>
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Nested objects under a sensitive key lose protection</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L197-L214">pkg/secretutil/censor.go:197-214</a></code>
+</li>
+<li>concern: Arrays propagate the parent's sensitivity but maps reset it to the child key's own <code>sensitiveKey</code>, so <code>{&quot;apiTokens&quot;:[&quot;abc123secret&quot;]}</code> is censored while <code>{&quot;tokens&quot;:[{&quot;value&quot;:&quot;abc123secret&quot;}]}</code> leaks the same value (probes). Define one consistent rule for collections; if "only the key holding the value counts" is intended for objects, arrays of objects should not silently differ, and the behavior needs tests either way.
+</li>
+<li>excerpt:<pre><code>case []interface{}:
+	for _, item := range typed {
+		walk(item, sensitive)
+	}
+case map[string]interface{}:
+	for key, item := range typed {
+		walk(item, sensitiveKey(key))
+	}</code></pre>
 </li></ul>
 <h3><span class="tag c-amber">should-fix</span>Validate the complete JSON document</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L162-L165">pkg/secretutil/censor.go:162-165</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L191-L195">pkg/secretutil/censor.go:191-195</a></code>
 </li>
-<li>concern: Nonblocking suggestion shared by Code Quality and Maintainability: Decoder.More() does not establish end-of-input, so malformed <code>{&quot;a&quot;:&quot;secret&quot;}}</code> can still register <code>secret</code>, contrary to the whole-blob fallback contract. Use json.Unmarshal or require a subsequent decode to return io.EOF, and cover trailing closing delimiters in the tests.
+<li>concern: Nonblocking, carried over from the previous review. <code>decoder.More()</code> does not establish end-of-input, so malformed <code>{&quot;token&quot;:&quot;s3cretvalue&quot;}}</code> is accepted and <code>s3cretvalue</code> is registered (probe). Use <code>json.Unmarshal</code> or require a second decode to return <code>io.EOF</code>, and cover trailing closing delimiters.
 </li>
-<li>excerpt:<pre><code>decoder := json.NewDecoder(bytes.NewReader([]byte(trimmed)))
-var parsed interface{}
-if err := decoder.Decode(&amp;parsed); err != nil || decoder.More() {
-    return nil
+<li>excerpt:<pre><code>if err := decoder.Decode(&amp;parsed); err != nil || decoder.More() {
+	return nil, false
 }</code></pre>
 </li></ul>
-<h3><span class="tag c-amber">should-fix</span>Distinguish recognized JSON without strings from parsing failure</h3>
+<h2>Resolved</h2>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L146-L149">pkg/secretutil/censor.go:146-149</a></code>
+<li><strong>Base64 padding interpreted as an INI value (prior blocking).</strong> <code>iniSensitiveValues</code> now requires at least one key and either a section header or two or more keys (<code><a href="https://github.com/kubernetes-sigs/prow/blob/64dfcfc066db22c2825005f7e4a82d905e2db809/pkg/secretutil/censor.go#L223-L238">pkg/secretutil/censor.go:223-238</a></code>). Probes show <code>c2VjcmV0dG9rZW4xMjM0NQ==</code> no longer registers <code>=</code>, and the sidecar tests that failed on the previous revision pass. The residual single-line INI coverage gap is tracked in Findings.
 </li>
-<li>concern: Maintainability identified a parser-contract ambiguity: valid JSON without string values returns nil and falls through to INI parsing. Its temporary probe showed that <code>{&quot;a=b&quot;:1}</code> registers <code>b&quot;:1}</code> as a secret even though the JSON document contains no string values. As a nonblocking improvement, return a separate recognition flag or a non-nil empty slice for successfully parsed documents, and add a public-behavior regression case.
+<li><strong>Recognized JSON without strings fell through to INI (prior should-fix).</strong> <code>jsonSensitiveValues</code> now returns <code>([]string, bool)</code>; a valid object or array returns <code>ok=true</code> even with no extracted values, so <code>{&quot;a=b&quot;:1}</code> no longer reaches the INI parser.
 </li>
-<li>excerpt:<pre><code>if values := jsonStringValues(secret); values != nil {
-    expanded = append(expanded, values...)
-} else {
-    expanded = append(expanded, iniValues(secret)...)</code></pre>
-</li></ul>
-<h3><span class="tag c-amber">should-fix</span>Document automatic extraction and its operational effects</h3>
-<ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/83a46404ed6ae541d7825d8b4f9191400c475ff3/pkg/secretutil/censor.go#L104-L105">pkg/secretutil/censor.go:104-105</a></code>
-</li>
-<li>concern: Maintainability and Deployment Risk recommend documenting that every compatible secret is now expanded automatically, including ordinary configuration values and short strings, and explaining the relationship to sidecar's existing IniFilenames selection. Short extracted values can also alter serialized log metadata because censorship runs after formatting; this is an intentional broadening of extraction rather than another parsing regression. Clarify the behavior at Refresh and in operator-facing documentation, including the tradeoff when increasing minimum_secret_length.
-</li>
-<li>excerpt:<pre><code>for _, secret := range expandStructuredSecrets(secrets) {
-    toEncode := []string{secret}</code></pre>
+<li><strong>Extraction documentation (prior should-fix).</strong> The helper comments now document the key filter, URL exclusion, and INI shape rules. The public <code>Refresh</code> comment remains terse, so this is resolved at the helper level.
 </li></ul>
 <h2>Checked</h2>
 <ul>
-<li>Inspected the complete PR diff against merge base <code>6c4d88e3b73e434d7acc03395ec337fa2b3f1fad</code>, resolved using <code>upstream/main</code>.
+<li>Re-read the complete PR diff at <code>64dfcfc066db22c2825005f7e4a82d905e2db809</code> against merge base <code>6c4d88e3b73e434d7acc03395ec337fa2b3f1fad</code>; one commit, two files (+197/−1).
 </li>
-<li>Confirmed the local tracked checkout matches PR head <code>365526a1b1483fb958bbcb2e74d9541c084ca79c</code>, excluding review artifacts.
+<li><code>go test ./pkg/secretutil ./pkg/config/secret ./pkg/logrusutil ./pkg/sidecar</code> all pass, including <code>TestCensorIntegration</code> and <code>TestCensorRobustnessForCorruptArchive</code>, which failed on the previous revision.
 </li>
-<li>Read PR #1028 and issue #939 to establish the intended extraction and fallback behavior.
+<li>Temporary public-API probes covered ordering, map-order determinism, trailing JSON delimiters, URL secrets, single-line INI, top-level arrays, nested sensitivity, short values, substring false positives, and PEM lines; probe files were removed afterward.
 </li>
-<li>Completed independent Code Quality, Maintainability, and Deployment Risk reviews, followed by a maintainer walkthrough and synthesis.
+<li>Extraction remains in <code>Refresh</code>, so sidecar, secret-agent, and log-formatter paths are covered; trim, base64, minimum-length, boolean, length-preserving replacement, and locking behavior are unchanged, and parsing stays outside the lock.
 </li>
-<li>Verified both required changes against the cited code, registration order, byte replacer's ordered non-overlapping matching contract, and sidecar's default minimum length of zero.
+<li>No exported API, configuration schema, flag, RBAC, or deployment change; the INI library was already a dependency.
 </li>
-<li>Temporary public-API probes reproduced both required findings; reviewers additionally reproduced overlapping JSON values and the JSON parser-boundary cases. Probe files were removed afterward.
+<li>Standards pass found no repo-specific coding rules in <code>CONTRIBUTING.md</code>; gofmt and tests are clean. Judgement-call smells (predicate naming, duplicated extraction shape) were not promoted to findings.
 </li>
-<li>Passed <code>go test ./pkg/secretutil ./pkg/config/secret ./pkg/logrusutil</code>; the Code Quality reviewer also passed <code>go test ./pkg/secretutil</code>.
-</li>
-<li>Checked sidecar, secret-agent, and log formatter call sites, including post-format censorship and existing filename-based INI extraction.
-</li>
-<li>Existing trimming, base64, minimum-length, boolean exclusion, length-preserving replacements, and locking remain in use; parsing runs outside the censorer lock.
-</li>
-<li>No configuration schema, API, CLI, RBAC, new service dependency, migration, or deployment ordering change was identified. The INI library was already a project dependency.
-</li>
-<li>Generic extraction is intentionally broad; masking nonsecret configuration fields is not a separate blocker.
-</li>
-<li>Rollback restores prior extraction behavior but cannot reconstruct already-redacted artifacts; it also restores the previous gap in field-level protection.
-</li>
-<li>Existing tests omit overlapping patterns, opaque padded tokens, and several JSON boundary cases. Sidecar integration tests and representative-scale refresh benchmarks were not run during this review.
+<li>Sidecar integration at representative scale and refresh benchmarks were not run.
 </li></ul>
 <h2>Open questions</h2>
-<p>None.</p>
+<ul>
+<li>Is the sensitive-key heuristic intended as the permanent contract for #939, or should generic extraction be restored with a different over-censoring mitigation? Should #939 stay open for keys outside the list?
+</li>
+<li>Should URL exclusion be narrowed to known metadata fields (<code>token_uri</code>, <code>auth_uri</code>) so webhook and credential-bearing URLs remain protected?
+</li>
+<li>Should extracted values have their own minimum length (pavan3401 suggested 8), independent of <code>minimum_secret_length</code>?
+</li></ul>
 </main></body></html>

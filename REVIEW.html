@@ -149,4 +149,72 @@ opts.Token = generator</code></pre>
 </li>
 <li>Can you add/extend a test in <code>pkg/flagutil/github_test.go</code> verifying <code>GitClientFactory</code> populates <code>opts.GitUser</code> when token/app auth is configured?
 </li></ul>
+<h2>Followups</h2>
+<h3>deferred-review: caller-configurable commit identity for GitClientFactory (completes the #800 fix)</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/flagutil/github.go#L40-L56">pkg/flagutil/github.go:40-56</a>,340-366</code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/git/v2/publisher.go#L53-L57">pkg/git/v2/publisher.go:53-57</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/git/v2/client_factory.go#L177-L178">pkg/git/v2/client_factory.go:177-178</a>,420</code>
+</li>
+<li>necessity: should — PR #801 fixes the #800 panic but not the configurability the issue asked for; recorded as a followup so the better fix is not lost whether #801 merges as-is or is revised first.
+<pre><code>In kubernetes-sigs/prow, following PR #801 (&quot;Add nil guard to publisher.Commit and set GitUser in GithubOptions.GitClientFactory&quot;; open at time of writing — if it has merged, work from the default branch), finish the fix for issue #800 so callers can configure commit identity through GitHubOptions.GitClientFactory instead of inheriting the authentication login with an empty email.
+
+Context: PR #801 added a nil guard in pkg/git/v2/publisher.go Commit (keep it) and hardcoded opts.GitUser = func() (string, string, error) { return user, &quot;&quot;, nil } in pkg/flagutil/github.go:359. Reviewer ylink-lfs asked for commit identity to be configured separately from authentication and for validation to follow prow convention. Issue #800&#x27;s second requested fix — &quot;let callers set the git user through GitHubOptions.GitClientFactory&quot; — is not delivered by the hardcoded line, and the Gerrit/cookie-file branch still leaves GitUser nil.
+
+Task:
+1. Add GitName and GitEmail fields to flagutil.GitHubOptions with --git-name / --git-email flags, mirroring cmd/generic-autobumper/bumper/bumper.go:119-126 (a pair; error if exactly one is set).
+2. In GitHubOptions.GitClientFactory (pkg/flagutil/github.go:340-366), build opts.GitUser from those fields when set.
+3. When unset, fall back to the bot identity convention from bumper.go:327-341: call gc.BotUser(), append &quot;[bot]&quot; to the login if missing, and use &quot;&lt;login&gt;@users.noreply.github.com&quot; as the email. Apply to the token/app branch; confirm with maintainers whether the Gerrit branch should get a fallback too or keep returning the nil-guard error.
+4. Keep the nil guard in publisher.Commit but revise its error message to name the remedy (set --git-name/--git-email, or WithGitUser / ClientFactoryOpts.GitUser for library callers).
+5. Add tests: a TestPublisher_Commit case with info: nil asserting an error and no git calls (pkg/git/v2/publisher_test.go); a pkg/flagutil/github_test.go case asserting opts.GitUser returns the configured name/email when the flags are set and the noreply fallback when unset.
+
+Acceptance criteria: --git-name/--git-email are settable through GitHubOptions and validated as a pair; GitClientFactory yields a working GitUser for token and app auth with a non-empty noreply email by default; the nil-guard error names the fix; both test files cover the new behavior; no in-repo caller of GitClientFactory changes behavior (none call publisher.Commit — verified by repo-wide grep).
+
+Scope guard: do not change how cherrypicker (cmd/external-plugins/cherrypicker/server.go uses r.Config + git am), the interactor merge path (pkg/git/v2/interactor.go:357), or generic-autobumper (bumper.go gitCommit) create commits — they have their own identity handling. Do not add unrelated flags or refactor GitHubOptions beyond the two new fields.</code></pre>
+</li></ul>
+<h3>tech-debt: relocate GitClientFactory's git-client construction out of flagutil</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/flagutil/github.go#L337-L366">pkg/flagutil/github.go:337-366</a></code> (pre-existing <code>TODO(chaodaiG)</code>), target home <code>pkg/git/v2/</code>
+</li>
+<li>necessity: could — pure structural cleanup; the PR's GitUser wiring makes the auth/git-client seam visible, but extracting it is out of scope for a 4-line bugfix.
+<pre><code>In kubernetes-sigs/prow, following PR #801 (&quot;Add nil guard to publisher.Commit and set GitUser in GithubOptions.GitClientFactory&quot;; open at time of writing — if it has merged, work from the default branch), relocate the git client construction logic out of pkg/flagutil/github.go.
+
+Context: GitHubOptions.GitClientFactory (pkg/flagutil/github.go:340-366) carries a pre-existing &quot;TODO(chaodaiG): move this logic to somewhere more appropriate instead of in github.go&quot;. It assembles a gitv2.ClientFactoryOpts (Censor, CookieFilePath, Host, Persist, SigningKeyPath, CacheDirBase, Username, GitUser, Token) inside a file whose job is GitHub flag/auth handling. PR #801 added the GitUser line, making the seam between auth resolution and git-client construction visible.
+
+Task: move the ClientFactoryOpts assembly (including the GitUser wiring) into a helper in pkg/git/v2 (or a small dedicated package), leaving GitHubOptions.GitClientFactory as a thin wrapper that resolves GitHub authentication and delegates. Keep the exact same options and behavior; update or add tests as needed.
+
+Acceptance criteria: pkg/flagutil/github.go no longer builds ClientFactoryOpts inline; the TODO is resolved or removed; GitClientFactory returns a factory with identical options to today for token, app, and cookie-file auth; existing tests pass; no caller observes a behavior change.
+
+Scope guard: no behavior changes, no new flags, no changes to how callers use the factory; do not refactor unrelated parts of flagutil or pkg/git/v2.</code></pre>
+</li></ul>
+<h3>tests: end-to-end probe of the new commit path with empty-email identity</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/flagutil/github.go#L359">pkg/flagutil/github.go:359</a></code> → <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/git/v2/publisher.go#L53-L66">pkg/git/v2/publisher.go:53-66</a></code>
+</li>
+<li>necessity: could — the PR's only behavioral change is <code>GitUser = &lt;auth login&gt;, &quot;&quot;</code>; nothing verifies a real git commit with that identity works, and the author's "git allows this" is an assumption worth testing.
+</li>
+<li>Mode: probe
+<pre><code>In kubernetes-sigs/prow, following PR #801 (&quot;Add nil guard to publisher.Commit and set GitUser in GithubOptions.GitClientFactory&quot;; open at time of writing — if it has merged, work from the default branch), probe the new commit path end-to-end. Mode: probe — the tests are throwaway; the deliverable is any bug they surface.
+
+Context: PR #801 sets opts.GitUser = func() (string, string, error) { return user, &quot;&quot;, nil } in pkg/flagutil/github.go:359, so publisher.Commit (pkg/git/v2/publisher.go:53-66) creates commits with --author &quot;&lt;login&gt; &lt;&gt;&quot; (empty email). The PR comment asserts &quot;git allows this&quot;; no test exercises a real git commit with this identity.
+
+Task: write temporary tests (scratch space or uncommitted files) that: (a) build a real client via flagutil.GitHubOptions.GitClientFactory with token auth, run publisher.Commit against a temp git repo, and assert the commit is created and `git log --format=&#x27;%an|%ae&#x27;` shows the expected login and empty email; (b) exercise the app-auth branch if feasible (it may need a fake app private key — if not feasible, say why); (c) exercise the cookie-file/Gerrit branch and assert Commit returns the new &quot;GitUser is not set&quot; error instead of panicking. Run them, then classify each result: real implementation bug (e.g. git rejects the empty email, malformed commit, downstream push/attribution breakage) vs test/expectation mistake.
+
+Acceptance criteria: every named behavior was exercised; each failure classified with evidence. If real bugs were found: the minimal fix is applied, nothing else. If none: no files changed. Delete the probe tests before finishing; report the failing case for each bug so it can be kept as a regression test.
+
+Scope guard: do not submit the probe tests unless a bug is found and keeping them is requested; do not change identity semantics (that is the separate &quot;completes the #800 fix&quot; followup); do not fix style or unrelated code.</code></pre>
+</li></ul>
+<h3>cleanup: wrap the p.info() error with commit context in publisher.Commit</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/git/v2/publisher.go#L58-L60">pkg/git/v2/publisher.go:58-60</a></code>, <code><a href="https://github.com/kubernetes-sigs/prow/blob/b8efacee1b5d98e1647b21dd97608647b8c6d301/pkg/git/v2/publisher_test.go#L79-L85">pkg/git/v2/publisher_test.go:79-85</a></code>
+</li>
+<li>necessity: could — every other failure in Commit is wrapped with <code>error committing %q: ...</code>; the GitUser getter error is returned bare, losing which operation failed.
+<pre><code>In kubernetes-sigs/prow, following PR #801 (&quot;Add nil guard to publisher.Commit and set GitUser in GithubOptions.GitClientFactory&quot;; open at time of writing — if it has merged, work from the default branch), make publisher.Commit&#x27;s error wrapping consistent.
+
+Context: pkg/git/v2/publisher.go Commit wraps every failure with `error committing %q: ...` except the p.info() call (lines 58-60), which returns the bare error. PR #801 touched this exact function and added a new error path right next to it.
+
+Task: change `return err` to `return fmt.Errorf(&quot;error committing %q: %w&quot;, title, err)`. Extend the existing &quot;info fails&quot; case in pkg/git/v2/publisher_test.go (around line 79-85) to assert the wrapped message.
+
+Acceptance criteria: an info() failure returns an error containing `error committing &quot;&lt;title&gt;&quot;:`; the test asserts it; `go test ./pkg/git/v2/...` passes.
+
+Scope guard: do not change the nil-guard message (covered by the &quot;completes the #800 fix&quot; followup); do not alter other error strings; do not refactor Commit.</code></pre>
+</li></ul>
 </main></body></html>

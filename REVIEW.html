@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1146</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump github.com/klauspost/compress from 1.20.1 to 1.20.2 in /hack/tools</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1146">kubernetes-sigs/prow#1146</a> · base <code>main</code> · head_sha <code>4d6c1769d4b5</code> · reviewed_at <code>2026-12-30T00:13:17Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p><strong>Approve — safe to bump now.</strong> This is a dep-only patch bump in the <code>hack/tools</code> tooling module, released 2026-10-12 (79 days of soak), and it removes a govulncheck-confirmed reachable vulnerability (GO-2026-6865 / CVE-2026-116591) from the image-build toolchain. The release is fixes-only with no API or behavior changes, and prow itself imports none of the affected code — the only consumer is <code>ko</code> building/pushing prow images in CI.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>github.com/klauspost/compress</code> v1.20.1 → v1.20.2 in <code>hack/tools/go.mod</code> (the tooling module, not prow's main module), marked <code>// indirect</code>.
+</li>
+<li>Updates the two <code>hack/tools/go.sum</code> checksum lines; nothing else changes.
+</li>
+<li>compress reaches this repo only via <code>hack/tools → github.com/google/ko → go-containerregistry/internal/zstd → compress/zstd</code>; <code><a href="https://github.com/kubernetes-sigs/prow/blob/4d6c1769d4b5ef319833d47e99e251a669ee829c/hack/tools/prowimagebuilder/main.go#L74">hack/tools/prowimagebuilder/main.go:74</a></code> builds the <code>ko</code> binary that builds/pushes prow images.
+</li>
+<li>No prow source imports compress (0 files outside <code>vendor/</code>; absent from root <code>go.mod</code>), so this never runs in a prow runtime component — only in CI image builds.
+</li></ul>
+<h2>Findings</h2>
+<p>No findings. Dep-only bump; the dependency analysis is recorded under Checked.</p>
+<h2>Checked</h2>
+<ul>
+<li><strong>Freshness</strong>: v1.20.2 tagged and released 2026-10-12T09:34:06Z per proxy.golang.org (79 days before review). Real tag (<code>refs/tags/v1.20.2</code>), not a pseudo-version. Well past the soak window.
+</li>
+<li><strong>OSV</strong>: v1.20.1 is affected by GO-2026-6865 / CVE-2026-116591 (zstd "Panic on two-block frames", GHSA-fpmh-frq8-7rj8). v1.20.2 returns no advisories.
+</li>
+<li><strong>govulncheck reachability</strong> (module-level on both sides, symbol-level on the base where a finding existed): base build list flags GO-2026-6865; head build list is clean. Symbol scan at base shows the vulnerable <code>huff0.Compress1X/Compress4X</code> are <strong>called</strong>, traced <code>huff0</code> ← <code>zstd.encode</code> ← <code>zstd.ReadFrom</code> ← <code>io.Copy</code> ← go-containerregistry <code>crane/cmd.NewCmdBlob</code> ← ko <code>commands.Root.ExecuteContext</code>. Head symbol scan shows no compress finding. Other advisories in the ko toolchain (GO-2026-5932, GO-2026-6162, GO-2026-6225, GO-2026-6974, GO-2026-6975, GO-2026-7051, GO-2026-7052) are identical at base and head — pre-existing, not introduced by this bump.
+</li>
+<li><strong>Changelog v1.20.1..v1.20.2</strong> (fixes only, no API/behavior changes): zstd fix for DecodeAll crash on crafted input (the CVE; this is the path go-containerregistry's <code>UnzipReadCloser</code> uses when pulling zstd layers); s2 fix for LZ4 block conversion writing past dst (#1244); stricter dict input validation (#1250); zstd reject snappy copy shorter than minimum match (#1235).
+</li>
+<li><strong>Exposure</strong>: vulnerable symbols are genuinely exercised by ko (layer compression on push, decompression on pull), but only in the CI image-build context — blast radius is build jobs, not production traffic.
+</li></ul>
+<h2>Open questions</h2>
+<p>None.</p>
+<h2>Dependency followups</h2>
+<p>Examined <code>github.com/klauspost/compress</code> v1.20.1 → v1.20.2 (the only module changed, direct or transitive). No opportunities identified: the changelog contains only bug/security fixes — no deprecations, no new or replacement APIs, no behavior/default changes — and prow owns no call sites into compress (sole consumer is the <code>ko</code> toolchain in <code>hack/tools</code>), so there is nothing to migrate, adopt, or simplify.</p>
+</main></body></html>

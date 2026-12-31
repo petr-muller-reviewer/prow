@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1155</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>peribolos: reconcile GitHub repository rulesets</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1155">kubernetes-sigs/prow#1155</a> · base <code>main</code> · head_sha <code>91aea59cd9a9</code> · reviewed_at <code>2026-12-30T23:45:06Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<h2>Verdict</h2>
+<p>Request changes: several valid configurations do not converge, and removing a configurable rule parameter is silently ignored.</p>
+<p>The reconciler has good ownership and deletion guards, and the unit tests pass. However, the comparison logic does not model GitHub's response defaults, and the request types repeat the omitted-field problem that this PR already fixed for bypass actors. I also confirmed the relevant response shapes against public GitHub rulesets: GitHub returns populated default conditions and parameter objects that the fakes do not reproduce.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Adds a <code>rulesets</code> field to Peribolos repository configuration, plus <code>--fix-rulesets</code> and <code>--allow-ruleset-deletion</code>.
+</li>
+<li>Reconciles repository-owned rulesets named <code>peribolos/&lt;name&gt;</code>, resolving team, user, and app actors before writing.
+</li>
+<li>Creates replacements before updates and delays stale deletion until the desired rulesets converge.
+</li>
+<li>Adds GitHub client support, a <code>ruleset</code> report kind, and documentation for adoption and Tide interaction.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>Removing a configurable rule parameter is ignored</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/rulesets.go#L363-L384">cmd/peribolos/rulesets.go:363-384</a></code>
+</li>
+<li>excerpt:<pre><code>for key, wantVal := range wantMap {
+    haveVal, ok := haveMap[key]
+    if !ok {
+        return false
+    }
+    ...
+}
+return true</code></pre>
+</li>
+<li>concern: Only keys still present in the desired parameters are compared, so deleting a key from config leaves its live value untouched. This affects configurable request fields such as <code>allowed_merge_methods</code>, <code>dismissal_restriction</code>, <code>strict_required_status_checks_policy</code>, and <code>do_not_enforce_on_create</code>; for example, removing <code>do_not_enforce_on_create</code> cannot restore enforcement on newly created branches. The test at <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/rulesets_test.go#L714-L724">cmd/peribolos/rulesets_test.go:714-724</a></code> treats <code>allowed_merge_methods</code> as response-only, but GitHub's request schema defines it as configurable. Compare a schema-aware set of configurable keys, or manage the full parameters object, and add a removal case.
+</li></ul>
+<h3><span class="tag c-red">blocking</span>Clearing all rules is detected but not sent</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/pkg/github/types.go#L1940-L1941">pkg/github/types.go:1940-1941</a></code>
+</li>
+<li>excerpt:<pre><code>BypassActors []RulesetBypassActor `json:&quot;bypass_actors&quot;`
+Conditions   *RulesetConditions   `json:&quot;conditions,omitempty&quot;`
+Rules        []RulesetRule        `json:&quot;rules,omitempty&quot;`</code></pre>
+</li>
+<li>concern: <code>rulesetNeedsUpdate</code> reports drift when the desired rule list is empty, but <code>omitempty</code> removes <code>rules</code> from the update body. Under the same omitted-field behavior this PR already works around for <code>bypass_actors</code> in commit e74317f, GitHub keeps the existing rules, so the next run plans the same update forever. Serialize an explicit empty list for a managed ruleset with no rules and verify the wire format.
+</li></ul>
+<h3><span class="tag c-red">blocking</span>Omitted conditions have no convergent semantics</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/rulesets.go#L325-L327">cmd/peribolos/rulesets.go:325-327</a></code>
+</li>
+<li>excerpt:<pre><code>if !equalRulesetConditions(have.Conditions, want.Conditions) {
+    return true
+}
+...
+if have == nil || want == nil {
+    return false
+}</code></pre>
+</li>
+<li>concern: A config that omits <code>conditions</code> has <code>want == nil</code>, but GitHub returns a populated default such as <code>{&quot;ref_name&quot;:{&quot;include&quot;:[&quot;~ALL&quot;],&quot;exclude&quot;:[]}}</code> (or <code>~DEFAULT_BRANCH</code>), so every run plans an update. Removing custom conditions also cannot converge: the update omits <code>conditions</code> because of <code>omitempty</code>, leaving either the old value or GitHub's non-nil default to compare unequal to nil. Treat nil as GitHub's default and compare normalized values, or send an explicit conditions value that resets the ruleset.
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Parameter comparison does not model GitHub defaults</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/rulesets.go#L350-L384">cmd/peribolos/rulesets.go:350-384</a></code>
+</li>
+<li>excerpt:<pre><code>if len(want) == 0 || len(have) == 0 {
+    return len(want) == 0 &amp;&amp; len(have) == 0
+}
+...
+wantJSON, _ := json.Marshal(wantVal)
+haveJSON, _ := json.Marshal(haveVal)
+if string(wantJSON) != string(haveJSON) {
+    return false
+}</code></pre>
+</li>
+<li>concern: GitHub adds nested defaults that are not in config. For example, a valid <code>dismissal_restriction</code> containing only <code>enabled</code> comes back with <code>allowed_actors: []</code>, and the exact JSON comparison fails on every run. There is also an omission inconsistency: <code>parameters: {}</code> matches any live object because the loop has no keys, while omitted <code>parameters</code> requires the live object to be empty; for <code>pull_request</code> and <code>required_status_checks</code>, GitHub returns a populated default parameter object, so omission loops. Normalize known defaults and give omitted and empty parameters deliberate, consistent semantics.
+</li></ul>
+<h3><span class="tag c-amber">should-fix</span>Dry-run aborts for repositories created or renamed in the same run</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/main.go#L1447-L1451">cmd/peribolos/main.go:1447-1451</a></code>
+</li>
+<li>excerpt:<pre><code>reconciler := newRulesetReconciler(client, orgName)
+for _, repoName := range slices.Sorted(maps.Keys(orgConfig.Repos)) {
+    if err := reconciler.configureRepoRulesets(repoName, orgConfig.Repos[repoName].Rulesets, opt.allowRulesetDeletion, report); err != nil {
+        return fmt.Errorf(&quot;failed to configure %s/%s rulesets: %w&quot;, orgName, repoName, err)
+    }
+}</code></pre>
+</li>
+<li>concern: With <code>--fix-repos --fix-rulesets</code> in dry-run mode, <code>CreateRepo</code> returns a synthetic repo without creating it, but <code>ListRepoRulesets</code> performs a real GET and returns 404, aborting the whole org run. A rename through <code>previously</code> has the same problem because the new name does not exist yet. Track repos created or renamed in this run and use an empty current ruleset state, or skip reconciliation with a clear message, similar to the <code>created</code> handling in <code>configureRepoPullRequestCreationCap</code>.
+</li></ul>
+<h3><span class="tag c-blue">question</span>Verify actor_id handling for OrganizationAdmin and DeployKey</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/91aea59cd9a945d07dd9d563c957b135c76519a4/cmd/peribolos/rulesets.go#L312-L323">cmd/peribolos/rulesets.go:312-323</a></code>
+</li>
+<li>excerpt:<pre><code>key := fmt.Sprintf(&quot;%s:%d:%s&quot;, a.ActorType, ptrIntVal(a.ActorID), a.BypassMode)</code></pre>
+</li>
+<li>concern: GitHub's schema says <code>actor_id</code> is ignored for <code>OrganizationAdmin</code> and should be null for <code>DeployKey</code>, but the comparison includes it. The test fixture uses <code>ActorID: intPtr(1)</code> for <code>OrganizationAdmin</code>; if GitHub returns null for that actor type, this is another perpetual diff. Please verify the response shape and normalize or reject IDs for these actor types.
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li><code>go test ./cmd/peribolos/... ./pkg/config/org/... ./pkg/github/...</code> passes.
+</li>
+<li>The GitHub client methods use the expected ruleset endpoints; non-GET requests are blocked in dry-run by <code>requestRawWithContext</code>, including ruleset deletion.
+</li>
+<li>Ownership filtering, duplicate detection, actor resolution before writes, create-before-update ordering, and the stale-deletion guard are covered and behave as documented.
+</li>
+<li>Public GitHub ruleset responses confirm default <code>conditions</code>, default <code>pull_request</code> parameters, and configurable fields such as <code>allowed_merge_methods</code> and <code>do_not_enforce_on_create</code>.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Should rule <code>parameters</code> be a complete desired object or a partial overlay? The current docs say the configuration follows GitHub's request schema, which implies removals should be reconciled, but the comparison implements partial-overlay behavior.
+</li></ul>
+</main></body></html>

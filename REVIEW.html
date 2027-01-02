@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1159</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump github.com/go-git/go-git/v5 from 5.19.3 to 5.19.5</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1159">kubernetes-sigs/prow#1159</a> · base <code>main</code> · head_sha <code>08eda63d91f3</code> · reviewed_at <code>2027-01-02T02:18:21Z</code></div>
+<div class="badges"><span class="badge c-green">verdict: approve</span></div>
+<h2>Verdict</h2>
+<p>Approve — safe maintenance bump with no security urgency and no reachable behavior change for prow.</p>
+<p>Dep-only PR (go.mod + go.sum). go-git v5.19.5 has been out 17 days, just past the two-week caution window. OSV is clean at both 5.19.3 and 5.19.5, so the bump fixes no known advisory (the 2026 go-git advisory wave was fully fixed by 5.19.2, already in the base). Full symbol-level govulncheck scans at base and head are identical, and <code>go build</code> of the affected packages passes at head. Prow's only production use of go-git is an unauthenticated <code>Remote.List</code> ref listing in the testfreeze plugin; the packfile fixes that make up this release don't land in any code path prow exercises.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>github.com/go-git/go-git/v5</code> v5.19.3 → v5.19.5 (direct dependency).
+</li>
+<li>Bumps <code>github.com/pjbgf/sha1cd</code> v0.7.0 → v0.8.0 (indirect, via go-git's <code>plumbing/hash</code>).
+</li>
+<li>Drops <code>github.com/elazarl/goproxy</code> v1.7.2 from go.sum — a go-git test-only dependency removed upstream in this range.
+</li>
+<li>Changes no project source, config, or tests; go.mod/go.sum only (+6/−8).
+</li></ul>
+<h2>Findings</h2>
+<p>No code findings — dep-only PR, no project code changed.</p>
+<h2>Checked</h2>
+<ul>
+<li>Freshness: go-git v5.19.5 released 2026-12-16 (17 days old, tagged release, clean proxy provenance); v5.19.4 (2026-12-02) is in range; sha1cd v0.8.0 released 2026-11-30 (33 days). No pseudo-versions.
+</li>
+<li>OSV: no advisories for go-git at 5.19.3, 5.19.4, or 5.19.5 (query validated against 5.19.0, which returns 10). Notable fixes already in the base: GO-2026-5105 credential leak via cross-host redirect (fixed 5.18.0), GO-2026-5336/5496/5693 (fixed 5.19.1), GO-2026-6213/6214 worktree symlink and ref path traversal (fixed 5.19.2).
+</li>
+<li>govulncheck: <code>-scan module</code> mode is broken in this environment (govulncheck v1.11.0 + go1.26 toolchain errors "no Go files"), so full symbol-level scans were run at base and head. Findings identical on both sides: only GO-2023-1901 (CVE-2023-37264, tektoncd/pipeline child UID validation), pre-existing and unrelated. No go-git, go-billy, or sha1cd findings at either revision.
+</li>
+<li>Build: <code>go build ./pkg/plugins/testfreeze/... ./test/integration/internal/fakegitserver/...</code> passes at head.
+</li>
+<li>Usage/exposure: direct dep, <code>go mod why</code> resolves via <code>pkg/plugins/testfreeze/checker</code>. Production surface is one package (<code><a href="https://github.com/kubernetes-sigs/prow/blob/08eda63d91f3ec13902236a88759c1ee6182fe34/checker.go#L30-L33">checker.go:30-33</a>,146,298</code> — <code>git.NewRemote</code> + <code>Remote.List</code> against <code>https://github.com/kubernetes/kubernetes</code>, unauthenticated, no packfile parsing, no SSH/credentials); test-only surface is <code><a href="https://github.com/kubernetes-sigs/prow/blob/08eda63d91f3ec13902236a88759c1ee6182fe34/test/integration/internal/fakegitserver/fakegitserver.go#L34-L35">test/integration/internal/fakegitserver/fakegitserver.go:34-35</a></code>. sha1cd has no direct imports.
+</li>
+<li>Changelog: v5.19.4/v5.19.5 substantive changes are packfile fixes (ReaderFromDelta rewind base-position reset #2703; REF-delta-before-base resolution #2719), sha1cd 0.8.0 (step-58 collision-detection fix, 40–63% faster collision-detecting SHA-1), and go-git's own x/net v0.64.0 / x/crypto v0.60.0 security bumps — no effect on prow, which pins newer x/net v0.65.0 / x/crypto v0.61.0 via MVS.
+</li></ul>
+<h2>Open questions</h2>
+<p>None.</p>
+<h2>Dependency followups</h2>
+<p>No opportunities identified. Modules and version ranges examined:</p>
+<ul>
+<li><code>github.com/go-git/go-git/v5</code> v5.19.3 → v5.19.5 — exported API is byte-identical between versions for every package prow imports (root, <code>config</code>, <code>plumbing</code>, <code>storage/memory</code>, <code>plumbing/object</code>) and for the changed <code>plumbing/format/packfile</code> and <code>plumbing/transport/http</code> packages. The changelog is internal packfile bug fixes, a test-only proxy rewrite, and go.mod/CI churn: no deprecations, no new APIs, no changed defaults. The only <code>Deprecated:</code> markers in the tree (<code>plumbing/format/commitgraph</code>) pre-date this bump and prow does not import that package.
+</li>
+<li><code>github.com/pjbgf/sha1cd</code> v0.7.0 → v0.8.0 — exported API identical; prow has no direct imports, so the collision-detection fix and SIMD speedups are invisible to our code.
+</li>
+<li>Transitive <code>golang.org/x/net</code> v0.64.0 / <code>golang.org/x/crypto</code> v0.60.0 (go-git's own go.mod) — no version change in prow's build; prow already pins newer versions.
+</li>
+<li><code>github.com/elazarl/goproxy</code> removal — go-git test-only dependency; prow never used it.
+</li></ul>
+<p>No handoff prompts emitted. This section was recorded at save time (REVIEW.md did not exist when the followup analysis ran).</p>
+</main></body></html>

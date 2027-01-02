@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kubernetes-sigs/prow#1127</title><style>
+:root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --code-bg:#f6f8fa;
+  --link:#0969da; --red:#cf222e; --amber:#9a6700; --green:#1a7f37; --blue:#0969da; --gray:#59636e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --border:#3d444d; --code-bg:#151b23; --link:#4493f8; --red:#f85149; --amber:#d29922;
+  --green:#3fb950; --blue:#4493f8; --gray:#9198a1; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:52rem; margin:0 auto; padding:2rem 1rem 4rem; }
+h1 { font-size:1.6rem; margin:0 0 .25rem; line-height:1.3; }
+h2 { font-size:1.25rem; margin:2.25rem 0 .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--border); }
+h3 { font-size:1.05rem; margin:1.5rem 0 .5rem; }
+h4 { font-size:1rem; margin:1.25rem 0 .5rem; }
+a { color:var(--link); }
+code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.875em; }
+code { background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); padding:.75rem 1rem; border-radius:6px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; }
+blockquote { margin:0; padding:0 1rem; color:var(--muted); border-left:3px solid var(--border); }
+ul, ol { padding-left:1.5rem; }
+.meta { color:var(--muted); font-size:.9rem; margin:.25rem 0 1rem; }
+.meta code { font-size:.85em; }
+.badges { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.badge, .tag { display:inline-block; border:1px solid currentColor; border-radius:999px;
+  padding:.05rem .6rem; font-size:.8rem; font-weight:600; white-space:nowrap; }
+.tag { margin-right:.4rem; vertical-align:.1em; }
+.c-red { color:var(--red); } .c-amber { color:var(--amber); } .c-green { color:var(--green); }
+.c-blue { color:var(--blue); } .c-gray { color:var(--gray); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+</style></head><body><main>
+<h1>chore(deps): bump k8s.io/code-generator from 0.37.2 to 0.38.0 in /hack/tools in the kubernetes group across 1 directory</h1>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1127">kubernetes-sigs/prow#1127</a> · base <code>main</code> · head_sha <code>edf5b8e30c05</code> · reviewed_at <code>2026-12-27T16:17:36Z</code></div>
+<div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<h2>Verdict</h2>
+<p>Request changes: the bump itself is fine, but as-is it breaks <code>make update-codegen</code> (and <code>make verify</code>) because <code>hack/tools</code> now requires Go 1.27.0 while <code>codegen.sh</code> force-builds deepcopy-gen with the root module's Go 1.26.9 toolchain.</p>
+<p>Dependency analysis (freshness, OSV, govulncheck, changelog) is clean: code-generator v0.38.0 is an 11-day-old tagged release with no advisories, the module is build-time-only tooling with no sensitive-path exposure, and no advisory is introduced by the bump. The blocker is purely the toolchain interaction: <code>hack/tools/go.mod</code> moves <code>go 1.26.3</code> → <code>go 1.27.0</code> (forced by code-generator v0.38.0's own go.mod), but root <code>go.mod</code> is still <code>go 1.26.9</code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code> builds deepcopy-gen with <code>GOTOOLCHAIN=go1.26.9</code>. Verified locally: the build fails with <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code>. Fix by bumping the root <code>go</code> directive to 1.27.0+ (Go 1.27 migration) or by building deepcopy-gen with a toolchain that satisfies <code>hack/tools</code> while keeping the forced minimum version only for the generation step at line 101.</p>
+<h2>What this PR does</h2>
+<ul>
+<li>Bumps <code>k8s.io/code-generator v0.37.2 → v0.38.0</code> in the isolated <code>hack/tools</code> module (client-gen, deepcopy-gen, informer-gen, lister-gen).
+</li>
+<li>Pulls the k8s 0.38.0 transitive set: <code>k8s.io/apimachinery v0.37.2 → v0.38.0</code>, <code>k8s.io/kube-openapi</code> to a newer pseudo-version, and <code>sigs.k8s.io/structured-merge-diff/v6 v6.4.2 → sigs.k8s.io/structured-merge-diff/v7 v7.0.1</code> (major module-path bump).
+</li>
+<li>Raises the <code>hack/tools</code> <code>go</code> directive <code>1.26.3 → 1.27.0</code>, and churns indirect deps (x/crypto, x/net, x/mod, x/sys, x/term, x/tools, go-openapi, cbor, yaml); drops <code>json-iterator/go</code> and <code>modern-go/*</code>.
+</li>
+<li>Touches only <code>hack/tools/go.mod</code> and <code>hack/tools/go.sum</code>; no project code and no regenerated output.
+</li></ul>
+<h2>Findings</h2>
+<h3><span class="tag c-red">blocking</span>deepcopy-gen build fails: hack/tools needs Go 1.27.0, codegen.sh forces Go 1.26.9</h3>
+<ul>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code>
+</li>
+<li>excerpt:<pre><code>deepcopy_go_version=&quot;$(awk &#x27;$1 == &quot;go&quot; { print &quot;go&quot; $2; exit }&#x27; &quot;${REPO_ROOT}/go.mod&quot;)&quot;
+GOTOOLCHAIN=&quot;${deepcopy_go_version}&quot; go build -o &quot;${deepcopygen}&quot; k8s.io/code-generator/cmd/deepcopy-gen</code></pre>
+</li>
+<li>concern: Root <code>go.mod</code> is <code>go 1.26.9</code>, so line 44 sets <code>deepcopy_go_version=go1.26.9</code>, but this PR makes <code>hack/tools/go.mod</code> require <code>go 1.27.0</code>. Line 45 runs in <code>hack/tools</code> and fails: <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code> (reproduced in this worktree). This breaks <code>make update-codegen</code> and <code>make verify</code> (<code>hack/make-rules/verify/all.sh</code> runs <code>verify/codegen.sh</code>, which runs <code>update/codegen.sh</code>). Either bump the root <code>go</code> directive to 1.27.0+ or drop the forced GOTOOLCHAIN on the build step (the run step at line 101 is what controls generated-output semantics and can keep it).
+</li></ul>
+<h2>Checked</h2>
+<ul>
+<li>Freshness: v0.38.0 published 2026-12-16 (11 days old), real tag <code>refs/tags/v0.38.0</code> at <code>1f2fa72f</code>, not a pseudo-version.
+</li>
+<li>OSV across every changed module, old and new: no advisories for <code>k8s.io/code-generator</code>; nothing introduced. <code>golang.org/x/crypto v0.58.0</code> had GO-2026-5932 (openpgp) and v0.59.0 is clean, but the new <code>golang.org/x/crypto/openpgp v0.1.0-deprecated</code> module is permanently affected (no fixed version). Not a regression — the same package shipped inside x/crypto ≤0.58.0 at base — and it is absent from the tool binaries' package graph (<code>go list -deps</code>), so nothing built here reaches it.
+</li>
+<li><code>golang.org/x/net v0.62.0</code> and <code>v0.63.0</code> both carry GO-2026-7051 (IDNA CPU DoS) and GO-2026-7052 (ReverseProxy trailer DoS), fixed only in v0.64.0. Open at head but not introduced: root <code>go.mod</code> is already on x/net v0.63.0. The tools are local codegen binaries that never process untrusted network input.
+</li>
+<li><code>govulncheck -scan module</code>: base clean; head reports only stdlib advisories for the auto-selected go1.27.0 toolchain (fixed in 1.27.2–1.27.5). Artifact of this sandbox's go1.26.12 local toolchain — the repo pins <code>1.27.5</code> in <code>.go-version</code>, so real builds use a patched stdlib. The real <code>hack/tools</code> package cannot be loaded by govulncheck because <code>tools.go</code> imports <code>package main</code> packages (pre-existing on both sides), so the module delta was verified via the full OSV sweep instead; symbol-level scan is not feasible for this module.
+</li>
+<li><code>go mod tidy -diff</code> in <code>hack/tools</code> at head: no changes — the new go.mod/go.sum are tidy.
+</li>
+<li>Changelog v0.37.2→v0.38.0 (168 commits in the staging mirror): relevant items are client-gen "don't overwrite NegotiatedSerializer" and "Add DeleteWithResult", informer-gen GVR pluralization/godoc fixes, and <code>wait.PollImmediateUntil</code> replacement in generated code. prow does not build validation-gen. No sensitive-path changes; the next codegen run will produce diffs in <code>pkg/client/**</code> and <code>pkg/pipeline/**</code> to commit.
+</li>
+<li>Usage: direct only in <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/tools/tools.go#L28-L31">hack/tools/tools.go:28-31</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L40-L49">hack/make-rules/update/codegen.sh:40-49</a></code>; prow's main module does not import code-generator. The other three generator builds succeed with the setup-go 1.27.5 toolchain — only the forced-1.26.9 deepcopy-gen build breaks.
+</li></ul>
+<h2>Open questions</h2>
+<ul>
+<li>Is the Go 1.27 migration (root <code>go.mod</code> <code>go 1.26.9</code> → <code>1.27.x</code>) planned? This PR cannot build codegen until the root directive moves, or until <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/codegen.sh#L45">codegen.sh:45</a></code> stops forcing <code>GOTOOLCHAIN=go1.26.9</code> for the build step. Happy to open the companion change if useful.
+</li>
+<li>After unblocking, expect regenerated diffs in <code>pkg/client/**</code> and <code>pkg/pipeline/**</code> from the client-gen/informer-gen fixes — should those be committed as part of this bump or as a separate regeneration PR?
+</li></ul>
+</main></body></html>

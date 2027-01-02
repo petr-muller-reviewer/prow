@@ -31,11 +31,22 @@ ul, ol { padding-left:1.5rem; }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
 </style></head><body><main>
 <h1>chore(deps): bump k8s.io/code-generator from 0.37.2 to 0.38.0 in /hack/tools in the kubernetes group across 1 directory</h1>
-<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1127">kubernetes-sigs/prow#1127</a> · base <code>main</code> · head_sha <code>edf5b8e30c05</code> · reviewed_at <code>2026-12-27T16:17:36Z</code></div>
+<div class="meta"><a href="https://github.com/kubernetes-sigs/prow/pull/1127">kubernetes-sigs/prow#1127</a> · base <code>main</code> · head_sha <code>916aa5238b9a</code> · reviewed_at <code>2027-01-02T02:15:23Z</code></div>
 <div class="badges"><span class="badge c-red">verdict: request-changes</span></div>
+<details><summary>Full metadata</summary><pre><code>pr: kubernetes-sigs/prow#1127
+title: &quot;chore(deps): bump k8s.io/code-generator from 0.37.2 to 0.38.0 in /hack/tools in the kubernetes group across 1 directory&quot;
+head_sha: 916aa5238b9a98e8908e0186483d5f66f959f2a1
+base: main
+reviewed_at: 2027-01-02T02:15:23Z
+verdict: request-changes
+refresh_log:
+  - at: 2027-01-02T02:15:23Z
+    old_sha: edf5b8e30c050df24c0b3540ae9049c99f8e5110
+    new_sha: 916aa5238b9a98e8908e0186483d5f66f959f2a1
+    summary: &quot;Dependabot rebased onto newer main (picks up #1140, #1146, #1132, #801); PR diff still dep-only. verify-lint now fails at codegen with the forced-GOTOOLCHAIN error from the blocking finding; integration failure is an unrelated ImagePullBackOff flake.&quot;</code></pre></details>
 <h2>Verdict</h2>
 <p>Request changes: the bump itself is fine, but as-is it breaks <code>make update-codegen</code> (and <code>make verify</code>) because <code>hack/tools</code> now requires Go 1.27.0 while <code>codegen.sh</code> force-builds deepcopy-gen with the root module's Go 1.26.9 toolchain.</p>
-<p>Dependency analysis (freshness, OSV, govulncheck, changelog) is clean: code-generator v0.38.0 is an 11-day-old tagged release with no advisories, the module is build-time-only tooling with no sensitive-path exposure, and no advisory is introduced by the bump. The blocker is purely the toolchain interaction: <code>hack/tools/go.mod</code> moves <code>go 1.26.3</code> → <code>go 1.27.0</code> (forced by code-generator v0.38.0's own go.mod), but root <code>go.mod</code> is still <code>go 1.26.9</code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code> builds deepcopy-gen with <code>GOTOOLCHAIN=go1.26.9</code>. Verified locally: the build fails with <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code>. Fix by bumping the root <code>go</code> directive to 1.27.0+ (Go 1.27 migration) or by building deepcopy-gen with a toolchain that satisfies <code>hack/tools</code> while keeping the forced minimum version only for the generation step at line 101.</p>
+<p>Dependency analysis (freshness, OSV, govulncheck, changelog) is clean: code-generator v0.38.0 is an 11-day-old tagged release with no advisories, the module is build-time-only tooling with no sensitive-path exposure, and no advisory is introduced by the bump. The blocker is purely the toolchain interaction: <code>hack/tools/go.mod</code> moves <code>go 1.26.3</code> → <code>go 1.27.0</code> (forced by code-generator v0.38.0's own go.mod), but root <code>go.mod</code> is still <code>go 1.26.9</code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/916aa5238b9a98e8908e0186483d5f66f959f2a1/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code> builds deepcopy-gen with <code>GOTOOLCHAIN=go1.26.9</code>. Verified locally: the build fails with <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code>. Fix by bumping the root <code>go</code> directive to 1.27.0+ (Go 1.27 migration) or by building deepcopy-gen with a toolchain that satisfies <code>hack/tools</code> while keeping the forced minimum version only for the generation step at line 101. As of 2027-01-02 this is CI-confirmed: <code>pull-prow-verify-lint</code> fails at codegen with exactly this error.</p>
 <h2>What this PR does</h2>
 <ul>
 <li>Bumps <code>k8s.io/code-generator v0.37.2 → v0.38.0</code> in the isolated <code>hack/tools</code> module (client-gen, deepcopy-gen, informer-gen, lister-gen).
@@ -46,15 +57,23 @@ details { margin:1rem 0; } summary { cursor:pointer; color:var(--muted); font-si
 </li>
 <li>Touches only <code>hack/tools/go.mod</code> and <code>hack/tools/go.sum</code>; no project code and no regenerated output.
 </li></ul>
+<p>Since previous review:</p>
+<ul>
+<li>Dependabot force-pushed a rebase onto main <code>39da4b279</code> (now includes #1140 golang-x, #1146 klauspost, #1132 aws, #801); the PR's own diff against the current base is still only <code>hack/tools/go.mod</code> + <code>hack/tools/go.sum</code> (47 insertions, 49 deletions).
+</li>
+<li>The toolchain mismatch is unchanged: root <code>go.mod</code> still <code>go 1.26.9</code>, <code>hack/tools/go.mod</code> still <code>go 1.27.0</code>.
+</li>
+<li>CI confirms the blocker: <code>pull-prow-verify-lint</code> fails with <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code> then <code>ERROR: codegen generation failed</code> then <code>FAILED: codegen</code> (job 2139029209777967104). <code>pull-prow-integration</code> failed separately on a Tekton webhook <code>ImagePullBackOff</code> — unrelated infra flake.
+</li></ul>
 <h2>Findings</h2>
 <h3><span class="tag c-red">blocking</span>deepcopy-gen build fails: hack/tools needs Go 1.27.0, codegen.sh forces Go 1.26.9</h3>
 <ul>
-<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code>
+<li>where: <code><a href="https://github.com/kubernetes-sigs/prow/blob/916aa5238b9a98e8908e0186483d5f66f959f2a1/hack/make-rules/update/codegen.sh#L44-L45">hack/make-rules/update/codegen.sh:44-45</a></code>
 </li>
 <li>excerpt:<pre><code>deepcopy_go_version=&quot;$(awk &#x27;$1 == &quot;go&quot; { print &quot;go&quot; $2; exit }&#x27; &quot;${REPO_ROOT}/go.mod&quot;)&quot;
 GOTOOLCHAIN=&quot;${deepcopy_go_version}&quot; go build -o &quot;${deepcopygen}&quot; k8s.io/code-generator/cmd/deepcopy-gen</code></pre>
 </li>
-<li>concern: Root <code>go.mod</code> is <code>go 1.26.9</code>, so line 44 sets <code>deepcopy_go_version=go1.26.9</code>, but this PR makes <code>hack/tools/go.mod</code> require <code>go 1.27.0</code>. Line 45 runs in <code>hack/tools</code> and fails: <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code> (reproduced in this worktree). This breaks <code>make update-codegen</code> and <code>make verify</code> (<code>hack/make-rules/verify/all.sh</code> runs <code>verify/codegen.sh</code>, which runs <code>update/codegen.sh</code>). Either bump the root <code>go</code> directive to 1.27.0+ or drop the forced GOTOOLCHAIN on the build step (the run step at line 101 is what controls generated-output semantics and can keep it).
+<li>concern: Root <code>go.mod</code> is <code>go 1.26.9</code>, so line 44 sets <code>deepcopy_go_version=go1.26.9</code>, but this PR makes <code>hack/tools/go.mod</code> require <code>go 1.27.0</code>. Line 45 runs in <code>hack/tools</code> and fails: <code>go: go.mod requires go &gt;= 1.27.0 (running go 1.26.9; GOTOOLCHAIN=go1.26.9)</code> (reproduced in this worktree). This breaks <code>make update-codegen</code> and <code>make verify</code> (<code>hack/make-rules/verify/all.sh</code> runs <code>verify/codegen.sh</code>, which runs <code>update/codegen.sh</code>). Either bump the root <code>go</code> directive to 1.27.0+ or drop the forced GOTOOLCHAIN on the build step (the run step at line 101 is what controls generated-output semantics and can keep it). Confirmed in CI: <code>pull-prow-verify-lint</code> job 2139029209777967104 fails with exactly this error (<code>FAILED: codegen</code>).
 </li></ul>
 <h2>Checked</h2>
 <ul>
@@ -70,11 +89,11 @@ GOTOOLCHAIN=&quot;${deepcopy_go_version}&quot; go build -o &quot;${deepcopygen}&
 </li>
 <li>Changelog v0.37.2→v0.38.0 (168 commits in the staging mirror): relevant items are client-gen "don't overwrite NegotiatedSerializer" and "Add DeleteWithResult", informer-gen GVR pluralization/godoc fixes, and <code>wait.PollImmediateUntil</code> replacement in generated code. prow does not build validation-gen. No sensitive-path changes; the next codegen run will produce diffs in <code>pkg/client/**</code> and <code>pkg/pipeline/**</code> to commit.
 </li>
-<li>Usage: direct only in <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/tools/tools.go#L28-L31">hack/tools/tools.go:28-31</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/hack/make-rules/update/codegen.sh#L40-L49">hack/make-rules/update/codegen.sh:40-49</a></code>; prow's main module does not import code-generator. The other three generator builds succeed with the setup-go 1.27.5 toolchain — only the forced-1.26.9 deepcopy-gen build breaks.
+<li>Usage: direct only in <code><a href="https://github.com/kubernetes-sigs/prow/blob/916aa5238b9a98e8908e0186483d5f66f959f2a1/hack/tools/tools.go#L28-L31">hack/tools/tools.go:28-31</a></code> and <code><a href="https://github.com/kubernetes-sigs/prow/blob/916aa5238b9a98e8908e0186483d5f66f959f2a1/hack/make-rules/update/codegen.sh#L40-L49">hack/make-rules/update/codegen.sh:40-49</a></code>; prow's main module does not import code-generator. The other three generator builds succeed with the setup-go 1.27.5 toolchain — only the forced-1.26.9 deepcopy-gen build breaks.
 </li></ul>
 <h2>Open questions</h2>
 <ul>
-<li>Is the Go 1.27 migration (root <code>go.mod</code> <code>go 1.26.9</code> → <code>1.27.x</code>) planned? This PR cannot build codegen until the root directive moves, or until <code><a href="https://github.com/kubernetes-sigs/prow/blob/edf5b8e30c050df24c0b3540ae9049c99f8e5110/codegen.sh#L45">codegen.sh:45</a></code> stops forcing <code>GOTOOLCHAIN=go1.26.9</code> for the build step. Happy to open the companion change if useful.
+<li>Is the Go 1.27 migration (root <code>go.mod</code> <code>go 1.26.9</code> → <code>1.27.x</code>) planned? This PR cannot build codegen until the root directive moves, or until <code><a href="https://github.com/kubernetes-sigs/prow/blob/916aa5238b9a98e8908e0186483d5f66f959f2a1/codegen.sh#L45">codegen.sh:45</a></code> stops forcing <code>GOTOOLCHAIN=go1.26.9</code> for the build step. Happy to open the companion change if useful.
 </li>
 <li>After unblocking, expect regenerated diffs in <code>pkg/client/**</code> and <code>pkg/pipeline/**</code> from the client-gen/informer-gen fixes — should those be committed as part of this bump or as a separate regeneration PR?
 </li></ul>
